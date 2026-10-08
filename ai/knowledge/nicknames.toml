@@ -1,0 +1,43 @@
+# Nicknames: what people say -> what the data calls it. Per client: edit freely.
+# The lookup (helpers/ai/retrieve.py) spots these in a question and tells the AI the real name.
+# After editing, run: python tools/build_ai_index.py
+
+# Brand names and everyday words for medicines -> the generic name (every strength) or one exact product
+[products]
+"Panadol" = "Paracetamol"
+"Calpol" = "Paracetamol"
+"Brufen" = "Ibuprofen"
+"Coartem" = "Artemether/Lumefantrine"
+"AL" = "Artemether/Lumefantrine"
+"Ventolin" = "Salbutamol"
+"Flagyl" = "Metronidazole"
+"Amoxil" = "Amoxicillin"
+"Piriton" = "Chlorpheniramine"
+"Zyrtec" = "Cetirizine"
+"Glucophage" = "Metformin"
+"Voltaren" = "Diclofenac"
+"Cipro" = "Ciprofloxacin"
+
+# How staff refer to branches -> the branch's short name
+[branches]
+"town branch" = "CBD"
+"town" = "CBD"
+"Nairobi CBD" = "CBD"
+"the coast" = "Mombasa"
+"coast branch" = "Mombasa"
+"lakeside" = "Kisumu"
+
+# Shorter names for suppliers -> the supplier's full name
+[suppliers]
+"Savannah" = "Savannah Health Distributors"
+"Highlands" = "Highlands Pharma Ltd"
+"Budget Meds" = "Budget Meds Kenya"
+"Mount Kenya" = "Mount Kenya Drug Suppliers"
+"Uzima" = "Uzima Pharma Distributors"
+"Pharmax" = "Pharmax Distributors Ltd"
+"Meditrust" = "Meditrust Supplies Kenya"
+"Coast Medical" = "Coast Medical Supplies"
+"Nyanza" = "Nyanza Pharmaceuticals"
+"Lakeside Chemists" = "Lakeside Wholesale Chemists"
+"Rift Valley" = "Rift Valley Drug House"
+"EA Pharma" = "East Africa Pharma Wholesale"

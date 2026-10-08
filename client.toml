@@ -1,0 +1,51 @@
+# Details about the client this dashboard is set up for.
+# To set the dashboard up for a different pharmacy, change this file, not the code.
+
+name = "Central Pharmacy"
+demo = true                         # shows "Demo data" labels when true
+
+# Removed from branch names to keep labels short ("Central Pharmacy CBD" -> "CBD")
+branch_prefix = "Central Pharmacy "
+
+# Trading hours, 24-hour clock: open at 08:00, close at 20:00
+opening_hours = [8, 20]
+
+# How each payment method appears, and whether the money arrives at the till or later
+[payments]
+MPESA = { name = "M-Pesa", paid = "now" }
+CASH = { name = "Cash", paid = "now" }
+CARD = { name = "Card", paid = "now" }
+INSURANCE = { name = "Insurance", paid = "later" }
+CREDIT = { name = "Credit", paid = "later" }
+
+# How many days of stock count as healthy. Below low_days is "running low";
+# above high_days is "overstocked" (money tied up on the shelves).
+[stock]
+low_days = 30
+high_days = 90
+very_high_days = 180      # above this is "heavily overstocked"
+
+# Suggested transfers between branches
+[transfers]
+transit_days = 2          # how long stock takes to reach another branch
+min_saving = 5000         # only suggest a transfer that saves at least this much (KES)
+
+# What counts as a good supplier (used for the scorecard's colours)
+[suppliers]
+fill_target = 0.95          # share of each order delivered
+on_time_target = 0.90       # share of deliveries on or before the promised day
+min_shelf_life_days = 180   # stock should arrive with at least this long before it expires
+price_gap_watch = 0.05      # paying this much above the cheapest supplier is worth watching...
+price_gap_poor = 0.10       # ...and this much is poor
+
+# Ask Kovela, the private AI analyst (page 9). Everything runs on this computer through Ollama.
+[ai]
+model = "qwen3:4b-instruct"        # writes the SQL and the explanations (Apache 2.0 licence)
+embed_model = "nomic-embed-text"   # turns text into embeddings for the lookup (RAG)
+ollama_url = "http://localhost:11434"   # must stay on this computer: the data never leaves it
+context_words = 8192               # how much text the model can hold at once (in "tokens")
+max_rows = 1000                    # most rows a query may return
+time_limit_seconds = 5             # a query is stopped after this long
+attempts = 3                       # tries per question when a query is rejected or fails
+# What the lookup adds to each question (RAG). Any of: "examples", "glossary", "names".
+knowledge = ["examples", "glossary", "names"]

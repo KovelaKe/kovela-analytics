@@ -1,0 +1,10 @@
+# Python packages for Kovela Analytics (the exact versions it was built and tested with)
+# Install with:  python -m pip install -r requirements.txt
+streamlit==1.56.0
+pandas==2.2.2
+numpy==2.1.3
+SQLAlchemy==2.0.49
+psycopg2-binary==2.9.9
+altair==6.1.0
+sqlglot==26.33.0        # Ask Kovela: reads the AI's SQL so the guard can check it (helpers/ai/guard.py)
+ollama==0.6.3           # Ask Kovela: talks to the AI models running on this computer (helpers/ai/llm.py)

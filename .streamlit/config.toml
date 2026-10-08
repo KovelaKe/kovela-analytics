@@ -1,0 +1,44 @@
+# Look and feel of the app: Kovela brand fonts and colours.
+# Colours here style Streamlit's own widgets; helpers/theme.py styles everything else.
+
+[client]
+toolbarMode = "minimal"  # hide the developer menu and Deploy button
+
+[theme]
+font = "Red Hat Text:https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@400;500;600;700&display=swap, sans-serif"
+headingFont = "Red Hat Display:https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700;800&display=swap, sans-serif"
+codeFont = "Red Hat Mono:https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@400;500;600&display=swap, monospace"
+baseRadius = "10px"
+buttonRadius = "999px"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#5B2DBE"
+backgroundColor = "#F6F5F9"
+secondaryBackgroundColor = "#EDEAF3"
+textColor = "#1D1429"
+borderColor = "#E2DDEA"
+linkColor = "#5B2DBE"
+
+[theme.dark]
+primaryColor = "#9270EA"
+backgroundColor = "#0F0B17"
+secondaryBackgroundColor = "#221A2E"
+textColor = "#F3EFF8"
+borderColor = "#2E2539"
+linkColor = "#9270EA"
+
+# The sidebar menu is deep Kovela aubergine in both light and dark mode
+[theme.light.sidebar]
+backgroundColor = "#1D1429"
+secondaryBackgroundColor = "#2A1F3A"
+textColor = "#E9E3F4"
+borderColor = "#33284A"
+primaryColor = "#B9A6EC"
+
+[theme.dark.sidebar]
+backgroundColor = "#150F1F"
+secondaryBackgroundColor = "#241B33"
+textColor = "#E9E3F4"
+borderColor = "#2C2340"
+primaryColor = "#B9A6EC"

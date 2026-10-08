@@ -1,0 +1,23 @@
+# Private: database password
+.streamlit/secrets.toml
+
+# Python leftovers
+__pycache__/
+*.pyc
+
+# Screenshots made by tests/browser_check.mjs
+tests/screenshots/
+
+# Detailed results of each Ask Kovela accuracy run (tests/test_ai_eval.py); summaries go in the docs
+tests/eval_runs/
+
+# Database backups stay out (they can hold real client data)...
+*.dump
+# ...except the demo backup: made-up data, needed to run the project from the repository alone
+!data/kovela_analytics_demo.dump
+
+# Made by tools/build_ai_index.py from ai/knowledge/ and the database; rebuild instead of sharing
+ai/index.npz
+
+# Jupyter's automatic backups
+.ipynb_checkpoints/
