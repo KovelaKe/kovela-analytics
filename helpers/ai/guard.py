@@ -55,6 +55,8 @@ logging.getLogger("sqlglot").setLevel(logging.ERROR)
 AI_VIEWS = {
     "data_dates", "branches", "products", "sales", "sale_lines", "stock",
     "stock_count_results", "suppliers", "purchases", "deliveries", "transfers",
+    # ready-made views for multi-step questions (built on the ones above)
+    "product_months", "branch_months", "transfer_summary",
 }
 
 # Approved functions, by the name sqlglot gives them after parsing. sqlglot turns functions it

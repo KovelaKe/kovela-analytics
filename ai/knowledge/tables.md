@@ -108,4 +108,34 @@ One row per product moved between branches.
 - product
 - units_sent, units_received
 - value: KES at cost
+- status: e.g. 'RECEIVED' once it has arrived
+
+## ai.product_months
+One row per product per month, for every month in the data (a month with no sales shows 0). Use it
+for month-by-month product trends: growth, falls, "N months in a row".
+- month: 'YYYY-MM'
+- product, category
+- units, revenue, profit: that month (KES)
+- revenue_month_before: the same product's revenue the month before (NULL in the first month)
+- revenue_change_pct: the change from the month before, in % (negative = fell)
+- full_month: true when the whole month is in the data (the last month may have only a few days)
+
+## ai.branch_months
+One row per branch per month. Use it for month-by-month branch trends.
+- month: 'YYYY-MM'
+- branch
+- sales: number of receipts
+- revenue, profit: that month (KES)
+- revenue_month_before, revenue_change_pct, full_month: as in ai.product_months
+
+## ai.transfer_summary
+One row per transfer between branches (ai.transfers has one row per product moved). Use it to count
+transfers, or to average how long they take.
+- transfer_number
+- from_branch, to_branch
+- requested_at, received_at
+- hours_to_arrive
+- products: how many different products it carried
+- units_sent, units_received
+- value: KES at cost
 - status

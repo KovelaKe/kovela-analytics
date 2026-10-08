@@ -891,20 +891,51 @@ them to the KovelaKe organisation.
 | Way | What they do | Dashboard | Ask Kovela | Notes |
 |---|---|---|---|---|
 | **A. Their own copy** | Clone the repo, install PostgreSQL 17+, restore the demo dump, `pip install -r requirements.txt`, write their own `secrets.toml`, run `tools/setup_ai_db.py`, then `streamlit run app.py` and the tests. For the AI: install Ollama and pull the models. | ✅ | ✅ (16 GB of memory recommended) | Full control; about an hour to set up the first time |
-| **B. A cloud sandbox** (GitHub Codespaces) | Open the repository in Codespaces: everything is installed and running in a browser tab | ✅ | ✅ on a 4-core/16 GB machine (slow but works) | Nothing to install. Needs the sandbox files (15.3). Free monthly hours on personal GitHub accounts. |
+| **B. A cloud sandbox** (GitHub Codespaces) | Open the repository in Codespaces: everything is installed and running in a browser tab | ✅ | ✅ on a 4-core/16 GB machine (slow but works) | Nothing to install. Built: see 15.3. Free monthly hours on personal GitHub accounts. |
 | **C. A shared online link** (Streamlit Community Cloud + cloud PostgreSQL) | Open a web address | ✅ | ❌ (that hosting can't run Ollama models) | Needs **login first** (Architecture § 5); otherwise anyone with the link sees everything |
 | D. Opening your laptop to the internet (a "tunnel") | Open a link to your laptop | ✅ | ✅ | **Not recommended** until login exists, and only while your laptop is on |
 
-### 15.3 A sandbox
+### 15.3 The sandbox (GitHub Codespaces)
 A **sandbox** is a safe, disposable copy with demo data only: anyone can try anything and break
-nothing real. It's buildable with these files (**not built yet**):
+nothing real, and nothing is installed on their own computer. **Built** (8 Oct 2026).
+
+**How a tester opens it**
+1. They need a GitHub account with access to the repository (Settings → Collaborators and teams).
+2. On [github.com/KovelaKe/kovela-analytics](https://github.com/KovelaKe/kovela-analytics): the green
+   **Code** button → **Codespaces** → **Create codespace on main**.
+3. The first time takes about 10 minutes: GitHub's cloud machine loads the demo data and downloads
+   the AI models (about 2.8 GB, over GitHub's connection, not the tester's). Kovela Analytics then
+   opens in a new browser tab. If it doesn't, open the **PORTS** tab and click the globe next to 8501.
+4. Next time, the same codespace opens in about a minute (from github.com/codespaces). Stop it when
+   finished (it stops by itself after 30 idle minutes); delete it to start fresh.
+
+**What it costs.** Codespaces bills by the hour while a sandbox is running, on a **4-core, 16 GB**
+machine (Ask Kovela needs the memory): about **$0.36 an hour**, plus a little for storage. Personal
+GitHub accounts get free hours every month (about 30 hours on this machine size). Because the
+repository belongs to KovelaKe, an organisation admin chooses in **KovelaKe → Settings → Codespaces**
+who may create codespaces and who pays (the organisation, with a spending limit, or each tester).
+Ask Kovela runs on the cloud machine's processor, so answers take about as long as on a laptop
+(roughly 20-60 seconds).
+
+**The files**
 
 | File | What happens in it |
 |---|---|
-| `.devcontainer/devcontainer.json` | Tells GitHub Codespaces (or VS Code) how to build the sandbox: Python 3.11, the packages, which ports to open |
-| `.devcontainer/docker-compose.yml` | The services: the app, **PostgreSQL 17** with the demo data, and optionally **Ollama** with the models |
-| `.devcontainer/setup.sh` | Runs once when the sandbox starts: restores the demo dump, writes a sandbox-only `secrets.toml`, runs `tools/setup_ai_db.py` and the tests |
-| `.github/workflows/tests.yml` | **Automatic tests:** on every push, GitHub starts a throwaway PostgreSQL, loads the demo data and runs `test_pages.py`, `test_ai_database.py`, `test_ai_redteam.py` and `check_ai_eval_set.py`. A red ✗ appears if something broke. |
+| [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) | Tells Codespaces (or VS Code) how to build the sandbox: which services, a 4-core 16 GB machine, run `setup.sh` once and wait for it, then start the app and open port 8501 in the browser |
+| [`.devcontainer/docker-compose.yml`](../.devcontainer/docker-compose.yml) | The three services: **PostgreSQL 17**, **Ollama** and the **app** (Python 3.11). They share `localhost`, like on a laptop, so every setting is the same, and `llm.py`'s "Ollama must be on this machine" rule still holds. The database and the models are kept in volumes, so they survive a restart. |
+| [`.devcontainer/db-init/10-load-demo-data.sh`](../.devcontainer/db-init/10-load-demo-data.sh) | Runs inside PostgreSQL the first time it starts: creates `kovela_analytics` and loads `data/kovela_analytics_demo.dump` |
+| [`.devcontainer/setup.sh`](../.devcontainer/setup.sh) | Runs once: installs the packages, writes a **sandbox-only** `secrets.toml`, waits for the demo data, downloads the two models, runs `tools/setup_ai_db.py` and `tools/build_ai_index.py`, then the quick safety tests (`test_ai_database.py`, `test_ai_redteam.py`) |
+| [`.gitattributes`](../.gitattributes) | Keeps Linux line endings in the shell scripts even when they're edited on Windows (otherwise they fail in the sandbox) |
+
+**About the sandbox password.** `kovela-sandbox` is written in these files on purpose. It only
+opens the sandbox's own database, which holds demo data and can't be reached from outside the
+codespace (Codespaces only forwards port 8501, and only to people logged in to GitHub with access).
+A real installation always uses its own strong password.
+
+**Still to build:** `.github/workflows/tests.yml`, **automatic tests** on every push. GitHub
+would start a throwaway PostgreSQL, load the demo data and run `test_pages.py`,
+`test_ai_database.py`, `test_ai_redteam.py` and `check_ai_eval_set.py`; a red ✗ appears if
+something broke.
 
 This is where **Docker** comes back in. Codespaces uses it behind the scenes, so nobody has to
 install Docker on their own laptop. The same `docker-compose.yml` can later become a client

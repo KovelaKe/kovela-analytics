@@ -31,7 +31,9 @@ AI_CONTEXT = int(_ai.get("context_words", 8192))
 AI_MAX_ROWS = min(max(int(_ai.get("max_rows", 1000)), 1), 5000)
 AI_TIME_LIMIT_SECONDS = min(max(int(_ai.get("time_limit_seconds", 5)), 1), 30)
 AI_ATTEMPTS = min(max(int(_ai.get("attempts", 3)), 1), 5)
-AI_KNOWLEDGE = list(_ai.get("knowledge", ["examples", "glossary", "names"]))
+AI_KNOWLEDGE = list(_ai.get("knowledge", ["examples", "names"]))
+AI_GLOSSARY_IN_INSTRUCTIONS = bool(_ai.get("glossary_in_instructions", True))
+AI_SELF_CHECK = bool(_ai.get("self_check", True))
 
 
 def short_branch(name):

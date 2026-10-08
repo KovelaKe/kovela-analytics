@@ -53,11 +53,13 @@ def _thinks(model):
     return _can_think[model]
 
 
-def chat(messages, model=None, max_tokens=400):
+def chat(messages, model=None, max_tokens=400, on_text=None):
     """Send a conversation and return the model's reply.
 
     messages: a list like [{"role": "system", "content": "..."}, {"role": "user", "content": "..."}]
     max_tokens: the longest reply allowed, so a confused model can't write forever.
+    on_text: optional function given each new piece of the reply as it's written ("streaming"), so
+             the page can show the words as they come instead of waiting for the whole answer.
     """
     model = model or client.AI_MODEL
     options = {
@@ -67,8 +69,17 @@ def chat(messages, model=None, max_tokens=400):
     }
     extra = {"think": False} if _thinks(model) else {}
     started = time.perf_counter()
-    response = _ollama.chat(model=model, messages=messages, options=options, keep_alive=KEEP_LOADED, **extra)
-    text = response.message.content or ""
+    if on_text:
+        pieces, response = [], None
+        for response in _ollama.chat(model=model, messages=messages, options=options,
+                                     keep_alive=KEEP_LOADED, stream=True, **extra):
+            piece = response.message.content or ""
+            pieces.append(piece)
+            on_text(piece)
+        text = "".join(pieces)          # the last piece also carries the counts used below
+    else:
+        response = _ollama.chat(model=model, messages=messages, options=options, keep_alive=KEEP_LOADED, **extra)
+        text = response.message.content or ""
     if "</think>" in text:            # a model that thought anyway: keep only the part after its thinking
         text = text.split("</think>")[-1]
     return Reply(text=text.strip(), seconds=round(time.perf_counter() - started, 2),

@@ -59,12 +59,14 @@ def sample_answers():
         sql="SELECT s.branch, SUM(s.revenue) AS revenue FROM ai.sales AS s GROUP BY s.branch ORDER BY revenue DESC LIMIT 1000",
         attempts=1, seconds=14.2, timings={"lookup": 0.4, "writing SQL": 9.1, "database": 0.2, "explaining": 4.5},
         lookup={"names": ["'cbd' means branch = 'CBD'"], "glossary": ["## This month, last month, a named month\n..."],
-                "examples": [{"question": "How much did each branch sell last month?", "sql": "SELECT 1"}]})
+                "examples": [{"question": "How much did each branch sell last month?", "sql": "SELECT 1"}]},
+        alternatives=["by profit", "by units sold"])
     figure = Answer(
         question="What is our gross margin?", branches=["BR001"], status="answered",
         text="Your gross margin is 26.0%.", frame=pd.DataFrame({"margin_pct": [25.996], "profit": [16905061.17]}),
         sql="SELECT 100 * SUM(profit) / SUM(revenue) AS margin_pct, SUM(profit) AS profit FROM ai.sale_lines LIMIT 1000",
-        attempts=2, seconds=21.0, timings={"lookup": 0.3, "writing SQL": 18.0, "database": 0.4, "explaining": 2.3})
+        attempts=2, seconds=21.0, timings={"lookup": 0.3, "writing SQL": 18.0, "database": 0.4, "explaining": 2.3},
+        checked="corrected")
     declined = Answer(question="What are our suppliers' phone numbers?", branches=["BR001"], status="declined",
                       text="Supplier contact details aren't in the data I can use.", attempts=1, seconds=4.0,
                       timings={"lookup": 0.3, "writing SQL": 3.7, "database": 0, "explaining": 0})

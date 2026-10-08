@@ -1,0 +1,39 @@
+// The Kovela Analytics sandbox: a ready-to-use copy in GitHub Codespaces (or VS Code + Docker).
+//
+// How a tester uses it: on github.com/KovelaKe/kovela-analytics, click Code -> Codespaces ->
+// "Create codespace on main". About 10 minutes the first time (it downloads the AI models inside
+// GitHub's cloud), then Kovela Analytics opens in a new browser tab. Nothing is installed on the
+// tester's own computer, and it holds demo data only.
+//
+// What's in it (docker-compose.yml): PostgreSQL with the demo data, Ollama with the AI models, and
+// this "app" container where the code runs. setup.sh does the one-time set-up.
+{
+  "name": "Kovela Analytics sandbox",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "shutdownAction": "stopCompose",
+
+  // Ask Kovela's model needs about 4 GB of memory on top of the database and the app:
+  // this asks Codespaces for a 4-core, 16 GB machine.
+  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
+
+  // Run the one-time set-up, and don't open the sandbox until it has finished
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "waitFor": "postCreateCommand",
+
+  // Start the app every time someone opens the sandbox, and open it in the browser
+  "postAttachCommand": {
+    "app": "python -m streamlit run app.py --server.headless true --server.enableCORS false --server.enableXsrfProtection false"
+  },
+  "forwardPorts": [8501],
+  "portsAttributes": {
+    "8501": { "label": "Kovela Analytics", "onAutoForward": "openBrowser" }
+  },
+
+  "customizations": {
+    "vscode": { "extensions": ["ms-python.python", "ms-toolsai.jupyter"] },
+    "codespaces": { "openFiles": ["README.md"] }
+  },
+  "remoteUser": "vscode"
+}

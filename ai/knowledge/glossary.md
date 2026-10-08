@@ -16,8 +16,15 @@ Last month: date_trunc('month', sale_date) = date_trunc('month', d.last_sale_dat
 A month named without a year ("in June") is in the same year as last_sale_date: to_char(sale_date, 'YYYY-MM') = '2026-06'.
 The month of last_sale_date may have only a few days of data.
 
+## One total, or a breakdown
+Most questions want ONE number or ONE winner: "how much", "how many", "what share", "which ... the
+most". Only split the answer by branch, month, supplier, product or type when the question asks
+for it ("each", "per", "by branch", "for every", "list", "rank", "compare", "trend").
+
 ## Months, weeks and trends over time
 "Each month", "trend", "over time": GROUP BY to_char(sale_date, 'YYYY-MM') AS month, ORDER BY month.
+Month-by-month changes are ready-made in ai.product_months (per product) and ai.branch_months (per
+branch), with the month before and the % change; use full_month to skip a part month.
 Weeks start on Monday: date_trunc('week', sale_date)::date AS week.
 Weekday names: to_char(sale_date, 'FMDay').
 
@@ -64,6 +71,8 @@ MPESA, CASH, CARD. Paid later: INSURANCE and CREDIT. "M-Pesa" in a question = 'M
 Only sales with a customer record have a customer_id; the rest are anonymous (customer_id IS NULL).
 Number of customers = COUNT(DISTINCT customer_id). customer_type is 'WALKIN', 'REGULAR' or
 'CORPORATE' (NULL for anonymous sales). Customer names are not available.
+Average spend PER CUSTOMER = SUM(revenue) / COUNT(DISTINCT customer_id); AVG(revenue) is the average
+SALE, which is different. A share of revenue from a customer type uses revenue, not customer counts.
 A returning customer bought in both periods being compared.
 
 ## Busy times
@@ -106,9 +115,9 @@ shelf_life_days in ai.purchases = days left before expiry when stock arrived. Sh
 180 days.
 
 ## Transfers between branches
-From ai.transfers. One transfer can have several rows (one per product), so count transfers with
-COUNT(DISTINCT transfer_number). Value moved = SUM(value). Time to arrive is per transfer: average
-over SELECT DISTINCT transfer_number, hours_to_arrive. A route is from_branch to to_branch.
+ai.transfer_summary has one row per transfer: count transfers with COUNT(*) from it, and average
+the time to arrive with AVG(hours_to_arrive) from it. ai.transfers has one row per product moved
+(use it for which products moved). Value moved = SUM(value). A route is from_branch to to_branch.
 
 ## Prescription and over-the-counter
 prescription_only = true for prescription medicines, false for over-the-counter.

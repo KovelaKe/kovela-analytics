@@ -108,11 +108,23 @@ question = st.session_state.pop("ask_pending", None) or (typed if sent else None
 # Ask the agent, showing each stage while it works
 # ===========================================================================
 if question and question.strip():
-    working = st.empty()
+    working, live_text, live_table = st.empty(), st.empty(), st.empty()
+    written = []
+
+    def _stream(kind, value):
+        """Show the numbers as soon as the query works, and the explanation word by word."""
+        if kind == "table" and value is not None and not value.empty:
+            live_table.dataframe(value.head(50), hide_index=True, width="stretch")
+        elif kind == "text":
+            written.append(value)
+            live_text.html(ui.answer_text("".join(written), marks=0))
+
     with working.status("Reading your question…", expanded=False) as status:
-        answer = agent.ask(question, branch_ids, knowledge=knowledge,
+        answer = agent.ask(question, branch_ids, knowledge=knowledge, stream=_stream,
                            progress=lambda note: status.update(label=f"{note}…"))
     working.empty()
+    live_text.empty()
+    live_table.empty()
     number = st.session_state.get("ask_count", 0) + 1
     st.session_state["ask_count"] = number
     history.insert(0, {"n": number, "answer": answer, "scope": scope, "at": dt.datetime.now()})
@@ -169,6 +181,10 @@ def _table(frame):
                  height=min(38 + 35 * len(frame), 420))
 
 
+def _ask_again(question):
+    st.session_state["ask_pending"] = question
+
+
 def _save_thumbs(log_id, key):
     value = st.session_state.get(key)
     agent.save_feedback(log_id, None if value is None else ("up" if value == 1 else "down"))
@@ -181,7 +197,9 @@ def _method(a, scope_text):
     parts = [f"The query was checked by the guard and run read-only on <b>{esc(scope_text.lower())}</b> "
              f"({tries}). It took <b>{a.seconds:.0f} seconds</b>: looking up {t.get('lookup', 0):.0f} s, "
              f"writing the query {t.get('writing SQL', 0):.0f} s, the database {t.get('database', 0):.1f} s, "
-             f"explaining {t.get('explaining', 0):.0f} s."]
+             f"checking it fits the question {t.get('checking', 0):.0f} s, explaining {t.get('explaining', 0):.0f} s."]
+    if a.checked == "corrected":
+        parts.append("On checking its first result against the question, it corrected its own query.")
     if a.capped:
         parts.append(f"The answer was cut off at {client.AI_MAX_ROWS:,} rows.")
     if a.status != "answered" and a.reason:
@@ -224,6 +242,8 @@ def show(entry):
         tags = [(label, kind), (f"{a.seconds:.0f} s", "quiet")]
         if a.attempts > 1:
             tags.append((f"{a.attempts} tries", "quiet"))
+        if a.checked == "corrected":
+            tags.append(("Corrected itself", "quiet"))
         tags_column.html(ui.answer_tags(tags))
         if a.log_id is not None and a.status == "answered":
             with thumbs_column, st.container(horizontal=True, horizontal_alignment="right"):
@@ -237,6 +257,11 @@ def show(entry):
                 st.html(ui.answer_values([(_label(c), _figure(c, v)) for c, v in frame.iloc[0].items()]))
             else:
                 _table(frame)
+        # A vague question ("best product") was answered by revenue; offer the other measures
+        if a.status == "answered" and a.alternatives:
+            with st.container(horizontal=True):
+                for i, other in enumerate(a.alternatives):
+                    st.button(f"Show {other}", key=f"alt_{n}_{i}", on_click=_ask_again, args=(f"{a.question} ({other})",))
         if a.sql or a.lookup or a.reason:
             with st.expander("How this was worked out"):
                 _method(a, entry["scope"])

@@ -1,7 +1,7 @@
 """The lookup (the "R" in RAG): find what the AI needs to answer THIS question.
 
 WHAT lookup(question, branch_ids, parts) RETURNS
-    "examples"  the 3 worked examples whose questions are closest in meaning to this one
+    "examples"  the 2 worked examples whose questions are closest in meaning to this one
     "glossary"  the 4 business definitions closest to it
     "names"     the real names of things the question mentions: products, medicines, categories,
                 branches and suppliers, including nicknames ("Panadol" -> Paracetamol) and small
@@ -33,7 +33,7 @@ import numpy as np
 from helpers.ai import llm
 
 INDEX = Path(__file__).resolve().parents[2] / "ai" / "index.npz"
-HOW_MANY = {"examples": 3, "glossary": 4}
+HOW_MANY = {"examples": 2, "glossary": 4}   # 2 examples: each one adds about 4 s on this laptop
 _cache = {"mtime": None, "data": None}
 
 

@@ -275,6 +275,103 @@ COMMENT ON VIEW ai.transfers IS 'One row per product moved between branches.';
 
 
 -- -------------------------------------------------------------------------------------
+-- 11b. Ready-made views for multi-step questions (ASK_KOVELA_PLAN.md section 14.1, fix 3).
+--     A small model makes most of its mistakes when one query has to do several steps (add up
+--     per month, then compare each month with the one before). These views do those steps once,
+--     correctly, so the question becomes a simple SELECT. They're built on the views above, so
+--     the branch filter applies to them automatically.
+-- -------------------------------------------------------------------------------------
+
+-- Every product, every month in the data (a month with no sales shows 0), with the month before
+CREATE VIEW ai.product_months WITH (security_barrier = true) AS
+WITH months AS (
+    SELECT generate_series(date_trunc('month', d.first_sale_date), date_trunc('month', d.last_sale_date), INTERVAL '1 month')::date AS month_start,
+           d.first_sale_date, d.last_sale_date
+    FROM ai.data_dates d
+),
+sold AS (
+    SELECT date_trunc('month', l.sale_date)::date AS month_start, l.product,
+           SUM(l.quantity) AS units, SUM(l.revenue) AS revenue, SUM(l.profit) AS profit
+    FROM ai.sale_lines l
+    GROUP BY 1, 2
+),
+grid AS (
+    SELECT m.month_start, m.first_sale_date, m.last_sale_date, p.product, p.category,
+           COALESCE(s.units, 0) AS units, COALESCE(s.revenue, 0) AS revenue, COALESCE(s.profit, 0) AS profit
+    FROM months m
+    CROSS JOIN ai.products p
+    LEFT JOIN sold s ON s.month_start = m.month_start AND s.product = p.product
+)
+SELECT to_char(month_start, 'YYYY-MM')                                        AS month,
+       product,
+       category,
+       units,
+       revenue,
+       profit,
+       LAG(revenue) OVER (PARTITION BY product ORDER BY month_start)          AS revenue_month_before,
+       100 * (revenue / NULLIF(LAG(revenue) OVER (PARTITION BY product ORDER BY month_start), 0) - 1) AS revenue_change_pct,
+       (month_start >= first_sale_date
+        AND (month_start + INTERVAL '1 month' - INTERVAL '1 day')::date <= last_sale_date) AS full_month   -- the whole month is in the data
+FROM grid;
+COMMENT ON VIEW ai.product_months IS 'One row per product per month: units, revenue, profit, and the change from the month before.';
+
+-- Every branch, every month in the data, with the month before
+CREATE VIEW ai.branch_months WITH (security_barrier = true) AS
+WITH months AS (
+    SELECT generate_series(date_trunc('month', d.first_sale_date), date_trunc('month', d.last_sale_date), INTERVAL '1 month')::date AS month_start,
+           d.first_sale_date, d.last_sale_date
+    FROM ai.data_dates d
+),
+sold AS (
+    SELECT date_trunc('month', s.sale_date)::date AS month_start, s.branch,
+           COUNT(*) AS sales, SUM(s.revenue) AS revenue
+    FROM ai.sales s
+    GROUP BY 1, 2
+),
+earned AS (
+    SELECT date_trunc('month', l.sale_date)::date AS month_start, l.branch, SUM(l.profit) AS profit
+    FROM ai.sale_lines l
+    GROUP BY 1, 2
+),
+grid AS (
+    SELECT m.month_start, m.first_sale_date, m.last_sale_date, b.branch,
+           COALESCE(s.sales, 0) AS sales, COALESCE(s.revenue, 0) AS revenue, COALESCE(e.profit, 0) AS profit
+    FROM months m
+    CROSS JOIN ai.branches b
+    LEFT JOIN sold s   ON s.month_start = m.month_start AND s.branch = b.branch
+    LEFT JOIN earned e ON e.month_start = m.month_start AND e.branch = b.branch
+)
+SELECT to_char(month_start, 'YYYY-MM')                                        AS month,
+       branch,
+       sales,
+       revenue,
+       profit,
+       LAG(revenue) OVER (PARTITION BY branch ORDER BY month_start)           AS revenue_month_before,
+       100 * (revenue / NULLIF(LAG(revenue) OVER (PARTITION BY branch ORDER BY month_start), 0) - 1) AS revenue_change_pct,
+       (month_start >= first_sale_date
+        AND (month_start + INTERVAL '1 month' - INTERVAL '1 day')::date <= last_sale_date) AS full_month
+FROM grid;
+COMMENT ON VIEW ai.branch_months IS 'One row per branch per month: sales, revenue, profit, and the change from the month before.';
+
+-- One row per transfer (ai.transfers has one row per product moved)
+CREATE VIEW ai.transfer_summary WITH (security_barrier = true) AS
+SELECT t.transfer_number,
+       t.from_branch,
+       t.to_branch,
+       MIN(t.requested_at)    AS requested_at,
+       MIN(t.received_at)     AS received_at,
+       MIN(t.hours_to_arrive) AS hours_to_arrive,
+       COUNT(*)               AS products,
+       SUM(t.units_sent)      AS units_sent,
+       SUM(t.units_received)  AS units_received,
+       SUM(t.value)           AS value,
+       MIN(t.status)          AS status
+FROM ai.transfers t
+GROUP BY t.transfer_number, t.from_branch, t.to_branch;
+COMMENT ON VIEW ai.transfer_summary IS 'One row per transfer between branches, with its totals.';
+
+
+-- -------------------------------------------------------------------------------------
 -- 12. The audit log: every question asked, the SQL, and what happened.
 --     It lives in its own schema "app", which the AI login can NOT read or write.
 --     The app writes to it with its own login.

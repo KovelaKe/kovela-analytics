@@ -48,4 +48,7 @@ max_rows = 1000                    # most rows a query may return
 time_limit_seconds = 5             # a query is stopped after this long
 attempts = 3                       # tries per question when a query is rejected or fails
 # What the lookup adds to each question (RAG). Any of: "examples", "glossary", "names".
-knowledge = ["examples", "glossary", "names"]
+# The glossary isn't looked up here because the whole of it is in the fixed instructions (below).
+knowledge = ["examples", "names"]
+glossary_in_instructions = true    # every definition, in the part Ollama reuses: no time per question
+self_check = true                  # the model checks its result answers exactly the question (about +5 s)

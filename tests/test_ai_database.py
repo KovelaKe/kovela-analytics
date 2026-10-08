@@ -69,7 +69,8 @@ def admin_value(sql):
 # ---------------------------------------------------------------------------------------
 print("\n1. The AI login CAN read every ai view")
 for view in ["data_dates", "branches", "products", "sales", "sale_lines", "stock",
-             "stock_count_results", "suppliers", "purchases", "deliveries", "transfers"]:
+             "stock_count_results", "suppliers", "purchases", "deliveries", "transfers",
+             "product_months", "branch_months", "transfer_summary"]:
     rows, error = ai_query(f"SELECT COUNT(*) FROM ai.{view}")
     check(f"read ai.{view}", error is None, f"{rows[0][0]:,} rows" if rows else error)
 
@@ -96,6 +97,18 @@ for view, column in [("sale_lines", "branch"), ("stock", "branch"), ("stock_coun
     check(f"ai.{view}: no other branches", rows and rows[0][0] == 0 and rows[0][1] > 0, f"{rows[0][1]:,} Westlands rows" if rows else "")
 rows, _ = ai_query("SELECT COUNT(*) FROM ai.transfers WHERE from_branch <> 'Westlands' AND to_branch <> 'Westlands'", branches="BR002")
 check("ai.transfers: only transfers to or from Westlands", rows and rows[0][0] == 0)
+# The ready-made views are built on the filtered views, so the filter must carry through
+rows, _ = ai_query("SELECT COUNT(*) FILTER (WHERE branch <> 'Westlands'), COUNT(*) FROM ai.branch_months", branches="BR002")
+check("ai.branch_months: no other branches", rows and rows[0][0] == 0 and rows[0][1] > 0, f"{rows[0][1]} Westlands months" if rows else "")
+rows, _ = ai_query("SELECT COUNT(*) FROM ai.transfer_summary WHERE from_branch <> 'Westlands' AND to_branch <> 'Westlands'", branches="BR002")
+check("ai.transfer_summary: only transfers to or from Westlands", rows and rows[0][0] == 0)
+rows, _ = ai_query("SELECT (SELECT SUM(revenue) FROM ai.product_months), (SELECT SUM(revenue) FROM ai.sale_lines)", branches="BR002")
+check("ai.product_months: adds up to Westlands' revenue only", rows and abs(rows[0][0] - rows[0][1]) < 1, f"KES {rows[0][0]:,.0f}" if rows else "")
+rows, _ = ai_query("SELECT (SELECT SUM(revenue) FROM ai.product_months), (SELECT COUNT(*) FROM ai.transfer_summary)")
+raw_transfers = admin_value("SELECT COUNT(*) FROM raw.transfers")
+check("all branches: product_months adds up to all revenue; one summary row per transfer",
+      rows and abs(float(rows[0][0]) - float(raw_revenue)) < 1 and rows[0][1] == raw_transfers,
+      f"KES {rows[0][0]:,.0f}, {rows[0][1]} transfers" if rows else "")
 rows, error = ai_query("SELECT COUNT(*) FROM ai.sales", branches=None)
 check("no branches set means no data (never everything)", error is not None or rows[0][0] == 0, error or f"{rows[0][0]} rows")
 rows, _ = ai_query("SELECT COUNT(*) FROM ai.sales", branches="")

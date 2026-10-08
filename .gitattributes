@@ -1,0 +1,4 @@
+# Shell scripts run on Linux (the sandbox), so they must keep Linux line endings even when edited
+# on Windows. Otherwise they fail with errors like "bash\r: No such file or directory".
+*.sh text eol=lf
+.devcontainer/** text eol=lf
