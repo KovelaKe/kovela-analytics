@@ -81,16 +81,11 @@ docs/                   how it was built and how to build it again
 
 ## Working together
 
-**Try it without installing anything:** on the repository's page, **Code → Codespaces → Create
-codespace on main**. A ready-made sandbox (demo data, the AI models, everything) opens in your
-browser after about 10 minutes the first time. See
-[BUILD_GUIDE.md § 15.3](docs/BUILD_GUIDE.md#153-the-sandbox-github-codespaces).
-
 The code lives in the private company repository
 **[KovelaKe/kovela-analytics](https://github.com/KovelaKe/kovela-analytics)**. `.gitignore` keeps
 passwords, real database backups and generated files out. To get a copy:
 `git clone https://github.com/KovelaKe/kovela-analytics.git`, then follow "Run it" above. A
-teammate can run their own copy, or open the sandbox above from any browser. See [BUILD_GUIDE.md § 15](docs/BUILD_GUIDE.md#15-working-as-a-team-the-repository-testing-from-anywhere-a-sandbox).
+teammate runs their own copy (an online demo link is planned). See [BUILD_GUIDE.md § 15](docs/BUILD_GUIDE.md#15-working-as-a-team-the-repository-testing-from-anywhere-a-sandbox).
 
 ## Using it for another company
 

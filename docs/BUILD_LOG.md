@@ -250,9 +250,10 @@ automatically yet; once the code is on GitHub, they can run automatically on eve
 
   Next: step 4, the first step that uses the model.
 - **Team set-up:** the private repository is created: [KovelaKe/kovela-analytics](https://github.com/KovelaKe/kovela-analytics)
-  (8 Oct 2026; the demo backup is in `data/`). The **GitHub Codespaces sandbox** is built (`.devcontainer/`):
-  testers open a ready-made copy with demo data and the AI models in their browser, with nothing to install
-  ([BUILD_GUIDE.md § 15.3](BUILD_GUIDE.md#153-the-sandbox-github-codespaces)). Still to do: automatic tests on every push
+  (8 Oct 2026; the demo backup is in `data/`). A **GitHub Codespaces sandbox** was built and removed the same day:
+  too slow to start (25-30 minutes), confusing for testers, and unreliable
+  ([BUILD_GUIDE.md § 15.3](BUILD_GUIDE.md#153-the-codespaces-sandbox-tried-and-removed)). Planned instead: a free
+  online demo on Hugging Face Spaces. Still to do: automatic tests on every push
   ([BUILD_GUIDE.md § 15](BUILD_GUIDE.md#15-working-as-a-team-the-repository-testing-from-anywhere-a-sandbox)).
 - **Going live:** a cloud PostgreSQL (e.g. Neon or Supabase) plus Streamlit Community Cloud.
   See [BUILD_GUIDE.md § Going live](BUILD_GUIDE.md#12-going-live).

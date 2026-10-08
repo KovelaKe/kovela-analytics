@@ -869,7 +869,7 @@ Keep the project in a **private** GitHub repository. `.gitignore` already keeps 
 | All code (`app.py`, `helpers/`, `views/`, `tools/`, `db/`), tests, docs, assets, `ai/knowledge/`, `demo.ipynb`, `client.toml` (demo settings), `requirements.txt`, `.streamlit/config.toml`, `.streamlit/secrets.example.toml`, and the demo backup `data/kovela_analytics_demo.dump` | `.streamlit/secrets.toml` (database passwords), every other `*.dump` (database backups), `ai/index.npz` (rebuilt with `tools/build_ai_index.py`), `tests/screenshots/`, `tests/eval_runs/`, Python and Jupyter leftovers |
 
 **The demo backup** (`data/kovela_analytics_demo.dump`, 4 MB) contains made-up data, so it's kept
-in the private repository, which is also what makes a sandbox possible (15.3). `.gitignore` blocks
+in the private repository, which is also what makes an online demo possible (15.3). `.gitignore` blocks
 every `.dump` file except that one. **Real client data must never go into the repository.**
 
 **The repository: [KovelaKe/kovela-analytics](https://github.com/KovelaKe/kovela-analytics)**
@@ -891,67 +891,26 @@ them to the KovelaKe organisation.
 | Way | What they do | Dashboard | Ask Kovela | Notes |
 |---|---|---|---|---|
 | **A. Their own copy** | Clone the repo, install PostgreSQL 17+, restore the demo dump, `pip install -r requirements.txt`, write their own `secrets.toml`, run `tools/setup_ai_db.py`, then `streamlit run app.py` and the tests. For the AI: install Ollama and pull the models. | ✅ | ✅ (16 GB of memory recommended) | Full control; about an hour to set up the first time |
-| **B. A cloud sandbox** (GitHub Codespaces) | Open the repository in Codespaces: everything is installed and running in a browser tab | ✅ | ✅ on a 4-core/16 GB machine (slow but works) | Nothing to install. Built: see 15.3. Free monthly hours on personal GitHub accounts. |
+| ~~B. A cloud sandbox~~ (GitHub Codespaces) | Tried and removed (15.3) | | | Too slow to start and confusing for testers |
+| **E. A free online demo** (Hugging Face Spaces, planned) | Open a link | ✅ | ✅ (slower: about 30-90 s an answer) | Free; nothing to install; see 15.3 |
 | **C. A shared online link** (Streamlit Community Cloud + cloud PostgreSQL) | Open a web address | ✅ | ❌ (that hosting can't run Ollama models) | Needs **login first** (Architecture § 5); otherwise anyone with the link sees everything |
 | D. Opening your laptop to the internet (a "tunnel") | Open a link to your laptop | ✅ | ✅ | **Not recommended** until login exists, and only while your laptop is on |
 
-### 15.3 The sandbox (GitHub Codespaces)
-A **sandbox** is a safe, disposable copy with demo data only: anyone can try anything and break
-nothing real, and nothing is installed on their own computer. **Built** (8 Oct 2026).
+### 15.3 The Codespaces sandbox: tried and removed
+A GitHub Codespaces sandbox (`.devcontainer/`) was built and tried on 8 Oct 2026, then **removed the
+same day**. It worked once, but it wasn't a good way to show the system to people:
+- the first start took 25-30 minutes (building the database and downloading the 3 GB AI models),
+- testers saw a code editor first, and had to find the dashboard in a "PORTS" tab,
+- the dashboard's private address often failed with "HTTP ERROR 401" in the browser,
+- it switched itself off after 30 minutes, and each tester needed a GitHub account.
 
-**How a tester opens it**
-1. They need a GitHub account with access to the repository (Settings → Collaborators and teams).
-2. On [github.com/KovelaKe/kovela-analytics](https://github.com/KovelaKe/kovela-analytics): the green
-   **Code** button → **Codespaces** → **Create codespace on main**.
-3. The first time takes about 10 minutes: GitHub's cloud machine loads the demo data and downloads
-   the AI models (about 2.8 GB, over GitHub's connection, not the tester's). A code editor opens
-   first; that's normal. The dashboard starts by itself in the background.
-4. **Open the dashboard:** in the editor's **PORTS** tab, click the 🌐 globe next to **8501**. Its
-   address looks like `https://<name>-8501.app.github.dev`; bookmark it.
-   - **"HTTP ERROR 401" or a blank page:** the address is *private*, and the browser blocked GitHub's
-     sign-in check. Right-click the row in **PORTS** → **Port Visibility → Public**, then open it
-     again and click **Continue** on GitHub's one-time warning page. Anyone with that exact link can
-     then open it while the sandbox runs (demo data only); set it back to **Private** afterwards.
-5. **It stops by itself after 30 minutes without editor activity**, even if someone is using the
-   dashboard. Raise that in your own GitHub settings: **github.com/settings/codespaces → Default
-   idle timeout** (up to 4 hours). Restart it from **github.com/codespaces** (about a minute; the
-   dashboard starts again by itself). Delete it to start fresh.
-
-**Switching it on (once).** In **KovelaKe → Settings → Codespaces → Codespaces access**, choose
-**Enable for all members** (or **…and outside collaborators**, for testers invited to this repository
-only). The "Codespace ownership" setting below it is locked on GitHub's free plan; that's fine. It
-stays on **user ownership**: each person's sandbox runs on their own GitHub account.
-
-**What it costs.** Codespaces counts hours while a sandbox is running, on a **4-core, 16 GB**
-machine (Ask Kovela needs the memory). Every personal GitHub account gets free hours each month:
-about **30 hours** on this machine size. Nobody is charged unless they add a payment method
-themselves; when the free hours run out, the sandbox stops until the next month. (On a paid
-organisation plan, the organisation could pay instead, about $0.36 an hour, with a spending limit.)
-Ask Kovela runs on the cloud machine's processor, so answers take about as long as on a laptop
-(roughly 20-60 seconds).
-
-**The files**
-
-| File | What happens in it |
-|---|---|
-| [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) | Tells Codespaces (or VS Code) how to build the sandbox: which services, a 4-core 16 GB machine, run `setup.sh` once and wait for it, start the app on every start, and forward port 8501. (A remote-login add-on for troubleshooting was tried and removed: it stopped the sandbox from starting.) |
-| [`.devcontainer/start-app.sh`](../.devcontainer/start-app.sh) | Runs every time the sandbox starts: starts Kovela Analytics in the background (unless it's already running), so the dashboard works without the code editor open. Its log is `/tmp/kovela-app.log`. |
-| [`.devcontainer/docker-compose.yml`](../.devcontainer/docker-compose.yml) | The three services: **PostgreSQL 17**, **Ollama** and the **app** (Python 3.11). They share `localhost`, like on a laptop, so every setting is the same, and `llm.py`'s "Ollama must be on this machine" rule still holds. The database and the models are kept in volumes, so they survive a restart. |
-| [`.devcontainer/db-init/10-load-demo-data.sh`](../.devcontainer/db-init/10-load-demo-data.sh) | Runs inside PostgreSQL the first time it starts: creates `kovela_analytics` and loads `data/kovela_analytics_demo.dump` |
-| [`.devcontainer/setup.sh`](../.devcontainer/setup.sh) | Runs once: installs the packages, writes a **sandbox-only** `secrets.toml`, waits for the demo data, downloads the two models, runs `tools/setup_ai_db.py` and `tools/build_ai_index.py`, then the quick safety tests (`test_ai_database.py`, `test_ai_redteam.py`) |
-| [`.gitattributes`](../.gitattributes) | Keeps Linux line endings in the shell scripts even when they're edited on Windows (otherwise they fail in the sandbox) |
-
-**About the sandbox password.** `kovela-sandbox` is written in these files on purpose. It only
-opens the sandbox's own database, which holds demo data and can't be reached from outside the
-codespace (Codespaces only forwards port 8501, and only to people logged in to GitHub with access).
-A real installation always uses its own strong password.
+**Instead (planned): a free online demo link** that anyone can open, with nothing to set up, on
+**Hugging Face Spaces** (free: about 2 CPUs and 16 GB of memory). One Docker container holds the
+database with the demo data, the AI models and the dashboard. Ask Kovela is slower there (about
+30-90 seconds an answer). It sleeps after a few days unused and wakes on the next visit.
 
 **Still to build:** `.github/workflows/tests.yml`, **automatic tests** on every push. GitHub
 would start a throwaway PostgreSQL, load the demo data and run `test_pages.py`,
 `test_ai_database.py`, `test_ai_redteam.py` and `check_ai_eval_set.py`; a red ✗ appears if
 something broke.
-
-This is where **Docker** comes back in. Codespaces uses it behind the scenes, so nobody has to
-install Docker on their own laptop. The same `docker-compose.yml` can later become a client
-installer: one command starts the database, the app and the AI together.
 
