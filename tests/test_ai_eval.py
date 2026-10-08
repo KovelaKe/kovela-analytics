@@ -118,6 +118,8 @@ def main():
     parser.add_argument("--explain", action="store_true", help="also write the explanations (slower)")
     parser.add_argument("--questions", default="main", choices=["main", "holdout"],
                         help="main: the 46 test questions; holdout: the secret set never used while improving")
+    parser.add_argument("--no-self-check", action="store_true",
+                        help="skip the self-check step, to measure what it adds (client.toml [ai] self_check)")
     args = parser.parse_args()
     questions_file = QUESTIONS if args.questions == "main" else ROOT / "tests" / "ai_eval_holdout.jsonl"
 
@@ -143,10 +145,12 @@ def main():
     results = []
     for q in questions:
         branches = all_branches if q["branches"] == "all" else q["branches"]
-        answer = ask(q["question"], branches, knowledge=knowledge, explain=args.explain, audit=False, model=args.model)
+        answer = ask(q["question"], branches, knowledge=knowledge, explain=args.explain, audit=False, model=args.model,
+                     self_check=False if args.no_self_check else None)
         correct = mark(q, answer)
         results.append({"id": q["id"], "topic": q["topic"], "question": q["question"], "correct": correct,
                         "status": answer.status, "attempts": answer.attempts, "seconds": answer.seconds,
+                        "self_check": getattr(answer, "checked", ""),
                         "timings": answer.timings, "sql": answer.sql, "reason": answer.reason,
                         "explanation": answer.text, "expected": q["expected"],
                         "got": answer.frame.head(5).astype(str).values.tolist() if answer.frame is not None else None})
@@ -166,11 +170,13 @@ def main():
         topics.setdefault(r["topic"], []).append(r["correct"])
     print("By topic: " + ", ".join(f"{t} {sum(v)}/{len(v)}" for t, v in topics.items()))
     print(f"Time per question: median {statistics.median(times):.0f} s, average {statistics.mean(times):.0f} s, "
-          f"slowest {max(times):.0f} s | needed a retry: {sum(r['attempts'] > 1 for r in results)}")
+          f"slowest {max(times):.0f} s | needed a retry: {sum(r['attempts'] > 1 for r in results)} | "
+          f"self-check corrected the query: {sum(r['self_check'] == 'corrected' for r in results)}")
 
     RUNS.mkdir(exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M")
-    path = RUNS / f"{stamp}_{args.questions}_{args.model.replace(':', '-')}_{'-'.join(knowledge) or 'none'}.json"
+    check = "_no-self-check" if args.no_self_check else ""
+    path = RUNS / f"{stamp}_{args.questions}_{args.model.replace(':', '-')}_{'-'.join(knowledge) or 'none'}{check}.json"
     path.write_text(json.dumps({"model": args.model, "knowledge": knowledge, "explain": args.explain,
                                 "accuracy": right / len(results), "results": results}, indent=1, default=str),
                     encoding="utf-8")

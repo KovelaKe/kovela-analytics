@@ -904,16 +904,29 @@ nothing real, and nothing is installed on their own computer. **Built** (8 Oct 2
 2. On [github.com/KovelaKe/kovela-analytics](https://github.com/KovelaKe/kovela-analytics): the green
    **Code** button → **Codespaces** → **Create codespace on main**.
 3. The first time takes about 10 minutes: GitHub's cloud machine loads the demo data and downloads
-   the AI models (about 2.8 GB, over GitHub's connection, not the tester's). Kovela Analytics then
-   opens in a new browser tab. If it doesn't, open the **PORTS** tab and click the globe next to 8501.
-4. Next time, the same codespace opens in about a minute (from github.com/codespaces). Stop it when
-   finished (it stops by itself after 30 idle minutes); delete it to start fresh.
+   the AI models (about 2.8 GB, over GitHub's connection, not the tester's). A code editor opens
+   first; that's normal. The dashboard starts by itself in the background.
+4. **Open the dashboard:** in the editor's **PORTS** tab, click the 🌐 globe next to **8501**. Its
+   address looks like `https://<name>-8501.app.github.dev`; bookmark it.
+   - **"HTTP ERROR 401" or a blank page:** the address is *private*, and the browser blocked GitHub's
+     sign-in check. Right-click the row in **PORTS** → **Port Visibility → Public**, then open it
+     again and click **Continue** on GitHub's one-time warning page. Anyone with that exact link can
+     then open it while the sandbox runs (demo data only); set it back to **Private** afterwards.
+5. **It stops by itself after 30 minutes without editor activity**, even if someone is using the
+   dashboard. Raise that in your own GitHub settings: **github.com/settings/codespaces → Default
+   idle timeout** (up to 4 hours). Restart it from **github.com/codespaces** (about a minute; the
+   dashboard starts again by itself). Delete it to start fresh.
 
-**What it costs.** Codespaces bills by the hour while a sandbox is running, on a **4-core, 16 GB**
-machine (Ask Kovela needs the memory): about **$0.36 an hour**, plus a little for storage. Personal
-GitHub accounts get free hours every month (about 30 hours on this machine size). Because the
-repository belongs to KovelaKe, an organisation admin chooses in **KovelaKe → Settings → Codespaces**
-who may create codespaces and who pays (the organisation, with a spending limit, or each tester).
+**Switching it on (once).** In **KovelaKe → Settings → Codespaces → Codespaces access**, choose
+**Enable for all members** (or **…and outside collaborators**, for testers invited to this repository
+only). The "Codespace ownership" setting below it is locked on GitHub's free plan; that's fine. It
+stays on **user ownership**: each person's sandbox runs on their own GitHub account.
+
+**What it costs.** Codespaces counts hours while a sandbox is running, on a **4-core, 16 GB**
+machine (Ask Kovela needs the memory). Every personal GitHub account gets free hours each month:
+about **30 hours** on this machine size. Nobody is charged unless they add a payment method
+themselves; when the free hours run out, the sandbox stops until the next month. (On a paid
+organisation plan, the organisation could pay instead, about $0.36 an hour, with a spending limit.)
 Ask Kovela runs on the cloud machine's processor, so answers take about as long as on a laptop
 (roughly 20-60 seconds).
 
@@ -921,7 +934,8 @@ Ask Kovela runs on the cloud machine's processor, so answers take about as long 
 
 | File | What happens in it |
 |---|---|
-| [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) | Tells Codespaces (or VS Code) how to build the sandbox: which services, a 4-core 16 GB machine, run `setup.sh` once and wait for it, then start the app and open port 8501 in the browser |
+| [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) | Tells Codespaces (or VS Code) how to build the sandbox: which services, a 4-core 16 GB machine, run `setup.sh` once and wait for it, start the app on every start, forward port 8501, and add a small remote-login service (so `gh codespace ssh` / `gh codespace logs` work for whoever is helping) |
+| [`.devcontainer/start-app.sh`](../.devcontainer/start-app.sh) | Runs every time the sandbox starts: starts Kovela Analytics in the background (unless it's already running), so the dashboard works without the code editor open. Its log is `/tmp/kovela-app.log`. |
 | [`.devcontainer/docker-compose.yml`](../.devcontainer/docker-compose.yml) | The three services: **PostgreSQL 17**, **Ollama** and the **app** (Python 3.11). They share `localhost`, like on a laptop, so every setting is the same, and `llm.py`'s "Ollama must be on this machine" rule still holds. The database and the models are kept in volumes, so they survive a restart. |
 | [`.devcontainer/db-init/10-load-demo-data.sh`](../.devcontainer/db-init/10-load-demo-data.sh) | Runs inside PostgreSQL the first time it starts: creates `kovela_analytics` and loads `data/kovela_analytics_demo.dump` |
 | [`.devcontainer/setup.sh`](../.devcontainer/setup.sh) | Runs once: installs the packages, writes a **sandbox-only** `secrets.toml`, waits for the demo data, downloads the two models, runs `tools/setup_ai_db.py` and `tools/build_ai_index.py`, then the quick safety tests (`test_ai_database.py`, `test_ai_redteam.py`) |
