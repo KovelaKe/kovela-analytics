@@ -32,7 +32,11 @@ if urlparse(client.AI_OLLAMA_URL).hostname not in LOCAL_ADDRESSES:
     raise RuntimeError("client.toml [ai] ollama_url must be on this computer (localhost): "
                        "Ask Kovela never sends data to another machine.")
 
-_ollama = ollama.Client(host=client.AI_OLLAMA_URL, timeout=600)
+# If the model sends nothing for this long, give up rather than leave the page hanging. (Measured:
+# when the laptop ran out of memory, one call stalled for 52 minutes.) agent.py turns the error into
+# "the AI didn't answer in time".
+CALL_TIME_LIMIT_SECONDS = 240
+_ollama = ollama.Client(host=client.AI_OLLAMA_URL, timeout=CALL_TIME_LIMIT_SECONDS)
 KEEP_LOADED = "30m"        # keep the model in memory for 30 minutes after the last question
 _can_think = {}            # model name -> does it have a "thinking" mode to switch off?
 

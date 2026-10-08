@@ -45,6 +45,8 @@ from helpers.ai.run import SECRETS, run_sql
 
 MAX_QUESTION_LENGTH = 500          # characters
 CANT_ANSWER = "I can't answer that with the data I'm allowed to use."
+AI_UNAVAILABLE = ("The AI didn't answer in time. The computer may be busy or short of memory: "
+                  "try again in a minute.")
 
 
 @dataclass
@@ -78,11 +80,28 @@ def ask(question, branch_ids, *, username=None, knowledge=None, explain=True, au
     stream:     optional function called with ("table", the result) as soon as a query works, then
                 ("text", a piece of the explanation) as each piece is written
     self_check: check the result answers exactly the question (default: client.toml [ai] self_check)
+
+    It never crashes: if the model stalls or Ollama stops, the answer comes back as "failed"
+    with a plain reason (and is still written to the audit log).
     """
+    started = time.perf_counter()
+    try:
+        return _ask(question, branch_ids, username=username, knowledge=knowledge, explain=explain, audit=audit,
+                    model=model, progress=progress, stream=stream, self_check=self_check, started=started)
+    except Exception as problem:            # a stalled or stopped model, not a bad query (those are handled)
+        answer = Answer(question=" ".join((question or "").split()), branches=list(branch_ids or []),
+                        model=model or client.AI_MODEL, timings={})
+        answer.reason = f"{AI_UNAVAILABLE} ({type(problem).__name__})"
+        _finish(answer, started, "failed", answer.reason, audit, username)
+        answer.text = AI_UNAVAILABLE
+        return answer
+
+
+def _ask(question, branch_ids, *, username, knowledge, explain, audit, model, progress, stream, self_check, started):
+    """The loop itself (see ask() and the top of this file)."""
     say = progress or (lambda note: None)
     show = stream or (lambda kind, value: None)
     self_check = client.AI_SELF_CHECK if self_check is None else self_check
-    started = time.perf_counter()
     model = model or client.AI_MODEL
     question = " ".join((question or "").split())
     answer = Answer(question=question, branches=list(branch_ids or []), model=model,
