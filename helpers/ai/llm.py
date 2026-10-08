@@ -34,8 +34,9 @@ if urlparse(client.AI_OLLAMA_URL).hostname not in LOCAL_ADDRESSES:
 
 # If the model sends nothing for this long, give up rather than leave the page hanging. (Measured:
 # when the laptop ran out of memory, one call stalled for 52 minutes.) agent.py turns the error into
-# "the AI didn't answer in time".
-CALL_TIME_LIMIT_SECONDS = 240
+# "the AI didn't answer in time". It can't be much shorter: the first question after the model has
+# been unloaded must load it and read the fixed instructions, which took 3-4 minutes on the laptop.
+CALL_TIME_LIMIT_SECONDS = 600
 _ollama = ollama.Client(host=client.AI_OLLAMA_URL, timeout=CALL_TIME_LIMIT_SECONDS)
 KEEP_LOADED = "30m"        # keep the model in memory for 30 minutes after the last question
 _can_think = {}            # model name -> does it have a "thinking" mode to switch off?

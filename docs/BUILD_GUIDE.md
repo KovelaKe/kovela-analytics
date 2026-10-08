@@ -934,7 +934,7 @@ Ask Kovela runs on the cloud machine's processor, so answers take about as long 
 
 | File | What happens in it |
 |---|---|
-| [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) | Tells Codespaces (or VS Code) how to build the sandbox: which services, a 4-core 16 GB machine, run `setup.sh` once and wait for it, start the app on every start, forward port 8501, and add a small remote-login service (so `gh codespace ssh` / `gh codespace logs` work for whoever is helping) |
+| [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) | Tells Codespaces (or VS Code) how to build the sandbox: which services, a 4-core 16 GB machine, run `setup.sh` once and wait for it, start the app on every start, and forward port 8501. (A remote-login add-on for troubleshooting was tried and removed: it stopped the sandbox from starting.) |
 | [`.devcontainer/start-app.sh`](../.devcontainer/start-app.sh) | Runs every time the sandbox starts: starts Kovela Analytics in the background (unless it's already running), so the dashboard works without the code editor open. Its log is `/tmp/kovela-app.log`. |
 | [`.devcontainer/docker-compose.yml`](../.devcontainer/docker-compose.yml) | The three services: **PostgreSQL 17**, **Ollama** and the **app** (Python 3.11). They share `localhost`, like on a laptop, so every setting is the same, and `llm.py`'s "Ollama must be on this machine" rule still holds. The database and the models are kept in volumes, so they survive a restart. |
 | [`.devcontainer/db-init/10-load-demo-data.sh`](../.devcontainer/db-init/10-load-demo-data.sh) | Runs inside PostgreSQL the first time it starts: creates `kovela_analytics` and loads `data/kovela_analytics_demo.dump` |

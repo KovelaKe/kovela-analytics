@@ -26,12 +26,6 @@
   // when nobody has the code editor open
   "postStartCommand": "bash .devcontainer/start-app.sh",
   "forwardPorts": [8501],
-
-  // A small remote-login service, so `gh codespace ssh` and `gh codespace logs` work: that's how
-  // someone helping from another computer can look inside the sandbox
-  "features": {
-    "ghcr.io/devcontainers/features/sshd:1": { "version": "latest" }
-  },
   "portsAttributes": {
     "8501": { "label": "Kovela Analytics", "onAutoForward": "openBrowser" }
   },
