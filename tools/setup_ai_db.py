@@ -16,6 +16,9 @@ WHAT IT DOES, STEP BY STEP
      CANNOT read a raw table.
 
 Everything in steps 2–3 happens in ONE transaction: if anything fails, nothing is changed.
+
+tools/setup_online_db.py reuses install() and check() below to do the same on the online (Neon)
+database for the demo website.
 """
 
 import re
@@ -63,37 +66,38 @@ def save_ai_login(admin, password):
     SECRETS.write_text(text, encoding="utf-8")
 
 
-def main():
-    # --- Read the settings ------------------------------------------------------------
-    admin = tomllib.loads(SECRETS.read_text(encoding="utf-8"))["connections"]["kovela"]
-    client = tomllib.loads((ROOT / "client.toml").read_text(encoding="utf-8"))
-    prefix = client.get("branch_prefix", "")
+def install(admin_args, prefix, ai_role=AI_ROLE):
+    """Steps 2-3 on any database, as ONE transaction: create the AI's login (or give it a new
+    password) and run db/ai_setup.sql.
 
-    # --- Fill in the client-specific parts of the SQL ------------------------------------
+    admin_args: psycopg2.connect() arguments for an administrator login.
+    ai_role:    the AI login's name. Always kovela_ai, except in tests, which use another name so
+                the real login's password isn't changed.
+    Returns (the AI login's new password, every branch id joined with commas).
+    """
+    # Fill in the client-specific parts of the SQL
     sql = SQL_FILE.read_text(encoding="utf-8").replace("{{BRANCH_PREFIX}}", sql_literal(prefix))
+    if ai_role != AI_ROLE:
+        sql = sql.replace(AI_ROLE, ai_role)
 
     # token_urlsafe(24) gives a 32-character random password made of letters, digits, - and _
     password = secrets.token_urlsafe(24)
 
-    # --- Steps 2 and 3, as one transaction --------------------------------------------------
-    con = psycopg2.connect(
-        host=admin["host"], port=admin["port"], dbname=admin["database"],
-        user=admin["username"], password=admin["password"],
-    )
+    con = psycopg2.connect(**admin_args)
     try:
         with con:  # "with con" commits at the end, or rolls everything back if there's an error
             with con.cursor() as cur:
-                cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (AI_ROLE,))
+                cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (ai_role,))
                 if cur.fetchone():
-                    print(f"- {AI_ROLE} login exists: giving it a new password")
-                    cur.execute(f"ALTER ROLE {AI_ROLE} WITH LOGIN PASSWORD %s", (password,))
+                    print(f"- {ai_role} login exists: giving it a new password")
+                    cur.execute(f"ALTER ROLE {ai_role} WITH LOGIN PASSWORD %s", (password,))
                 else:
-                    print(f"- creating the {AI_ROLE} login")
+                    print(f"- creating the {ai_role} login")
                     # NOSUPERUSER / NOCREATEDB / NOCREATEROLE: it can't gain any special powers.
                     # NOINHERIT: it can't borrow another role's permissions.
                     # CONNECTION LIMIT 3: it can't flood the database with connections.
                     cur.execute(
-                        f"CREATE ROLE {AI_ROLE} WITH LOGIN PASSWORD %s "
+                        f"CREATE ROLE {ai_role} WITH LOGIN PASSWORD %s "
                         "NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT CONNECTION LIMIT 3",
                         (password,),
                     )
@@ -104,32 +108,47 @@ def main():
                 all_branches = cur.fetchone()[0]
     finally:
         con.close()
+    return password, all_branches
 
-    save_ai_login(admin, password)
-    print("- saved the kovela_ai login in .streamlit/secrets.toml")
 
-    # --- Step 4: check it, logged in AS the AI ------------------------------------------------
-    ai = psycopg2.connect(
-        host=admin["host"], port=admin["port"], dbname=admin["database"],
-        user=AI_ROLE, password=password,
-    )
+def check(admin_args, password, all_branches, ai_role=AI_ROLE):
+    """Step 4: log in AS the AI and confirm it CAN read an ai view and CANNOT read a raw table.
+    Stops the script if the AI could read raw data."""
+    ai = psycopg2.connect(**{**admin_args, "user": ai_role, "password": password})
     try:
         with ai.cursor() as cur:
             # Allow every branch for this check, the way the app will for an owner
             cur.execute("SELECT set_config('kovela.branches', %s, true)", (all_branches,))
             cur.execute("SELECT COUNT(*) FROM ai.sales")
-            print(f"- check: kovela_ai can read ai.sales ({cur.fetchone()[0]:,} sales)")
+            print(f"- check: {ai_role} can read ai.sales ({cur.fetchone()[0]:,} sales)")
         ai.rollback()
         with ai.cursor() as cur:
             try:
                 cur.execute("SELECT COUNT(*) FROM raw.sales")
-                print("! PROBLEM: kovela_ai can read raw.sales. It should not be able to.")
+                print(f"! PROBLEM: {ai_role} can read raw.sales. It should not be able to.")
                 sys.exit(1)
             except psycopg2.Error as error:
-                print(f"- check: kovela_ai is blocked from raw.sales ({error.pgerror.strip().splitlines()[0]})")
+                print(f"- check: {ai_role} is blocked from raw.sales ({error.pgerror.strip().splitlines()[0]})")
         ai.rollback()
     finally:
         ai.close()
+
+
+def main():
+    # --- Read the settings ------------------------------------------------------------
+    admin = tomllib.loads(SECRETS.read_text(encoding="utf-8"))["connections"]["kovela"]
+    admin_args = {"host": admin["host"], "port": admin["port"], "dbname": admin["database"],
+                  "user": admin["username"], "password": admin["password"]}
+    client = tomllib.loads((ROOT / "client.toml").read_text(encoding="utf-8"))
+    prefix = client.get("branch_prefix", "")
+
+    # --- Steps 2 and 3, as one transaction --------------------------------------------------
+    password, all_branches = install(admin_args, prefix)
+    save_ai_login(admin, password)
+    print("- saved the kovela_ai login in .streamlit/secrets.toml")
+
+    # --- Step 4: check it, logged in AS the AI ------------------------------------------------
+    check(admin_args, password, all_branches)
     print("Done.")
 
 

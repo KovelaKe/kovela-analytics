@@ -5,9 +5,10 @@ WHAT HAPPENS IN run_sql(sql, branch_ids)
        database. There's no way to skip this: it's the first line of run_sql().
     2. BRANCHES: the branch ids (which branches the person asking may see) are checked. They
        come from the app, never from the AI, and must look like "BR001". No branches = no answer.
-    3. LOG IN as kovela_ai: the AI's own database login (password in .streamlit/secrets.toml,
-       written by tools/setup_ai_db.py). It can only read the ai views. A fresh connection is
-       used for every query and closed afterwards, so nothing is carried over between queries.
+    3. LOG IN as kovela_ai: the AI's own database login (password in the private settings:
+       .streamlit/secrets.toml, written by tools/setup_ai_db.py, or the demo website's Secrets
+       box). It can only read the ai views. A fresh connection is used for every query and
+       closed afterwards, so nothing is carried over between queries.
     4. LOCK DOWN this one transaction, whatever the login's own settings say (PostgreSQL lets a
        login change its own defaults, so we never rely on them):
          SET TRANSACTION READ ONLY        nothing can be changed
@@ -30,20 +31,16 @@ WHAT IT RETURNS
 
 import re
 import time
-import tomllib
 from dataclasses import dataclass
 from decimal import Decimal
-from pathlib import Path
 
 import pandas as pd
 import psycopg2
 from psycopg2 import errors
 
-from helpers import client
+from helpers import client, keys
 from helpers.ai.guard import MAX_ROWS, check_sql
 
-ROOT = Path(__file__).resolve().parents[2]          # the project folder
-SECRETS = ROOT / ".streamlit" / "secrets.toml"
 TIME_LIMIT_SECONDS = client.AI_TIME_LIMIT_SECONDS   # client.toml [ai] time_limit_seconds, normally 5
 BRANCH_ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")    # e.g. BR001; no commas, quotes or spaces
 
@@ -61,10 +58,7 @@ class Result:
 
 def ai_login():
     """Open a new connection as the AI's own login, kovela_ai."""
-    login = tomllib.loads(SECRETS.read_text(encoding="utf-8"))["connections"]["kovela_ai"]
-    return psycopg2.connect(host=login["host"], port=login["port"], dbname=login["database"],
-                            user=login["username"], password=login["password"],
-                            connect_timeout=5, application_name="ask-kovela")
+    return psycopg2.connect(**keys.connect_args("kovela_ai"), connect_timeout=5, application_name="ask-kovela")
 
 
 def first_line(error):

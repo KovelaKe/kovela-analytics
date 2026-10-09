@@ -2,6 +2,7 @@
 
 import tomllib
 from pathlib import Path
+from urllib.parse import urlparse
 
 _settings = tomllib.loads(Path(__file__).parent.parent.joinpath("client.toml").read_text(encoding="utf-8"))
 
@@ -33,7 +34,14 @@ AI_TIME_LIMIT_SECONDS = min(max(int(_ai.get("time_limit_seconds", 5)), 1), 30)
 AI_ATTEMPTS = min(max(int(_ai.get("attempts", 3)), 1), 5)
 AI_KNOWLEDGE = list(_ai.get("knowledge", ["examples", "names"]))
 AI_GLOSSARY_IN_INSTRUCTIONS = bool(_ai.get("glossary_in_instructions", True))
-AI_SELF_CHECK = bool(_ai.get("self_check", True))
+AI_SELF_CHECK = bool(_ai.get("self_check", False))
+# The two modes (see client.toml and helpers/ai/modes.py)
+AI_MODE = _ai.get("mode", "private") if _ai.get("mode") in ("private", "fast") else "private"
+AI_FAST_MODEL = _ai.get("fast_model", "openai/gpt-oss-120b")
+AI_FAST_URL = _ai.get("fast_url", "https://api.groq.com/openai/v1").rstrip("/")
+AI_FAST_EMBED_MODEL = _ai.get("fast_embed_model", "nomic-ai/nomic-embed-text-v1.5-Q")
+if urlparse(AI_FAST_URL).scheme != "https":      # the key and the data must travel encrypted
+    raise RuntimeError("client.toml [ai] fast_url must start with https://")
 
 
 def short_branch(name):

@@ -3,7 +3,9 @@
     python tools/build_ai_index.py
 
 Run it after editing anything in ai/knowledge/, or after loading new data (product, branch or
-supplier names may have changed). It takes about a minute. Needs Ollama and PostgreSQL running.
+supplier names may have changed). It takes about a minute. Needs PostgreSQL running, and Ollama
+for the normal index. Without Ollama (the demo website) it uses FastEmbed's copy of the same
+embedding model and saves a separate file; the Ask Kovela page builds that one by itself.
 
 WHAT IT DOES
     1. Reads the knowledge files in ai/knowledge/:
@@ -19,7 +21,8 @@ WHAT IT DOES
     4. Builds the NAME INDEX from the database: every product (and its generic name), category,
        branch and supplier, plus the nicknames. Nicknames that point at something that doesn't
        exist are reported and left out.
-    5. Saves it all in one file, ai/index.npz (numpy's file format). retrieve.py reads it.
+    5. Saves it all in one file (numpy's format): ai/index.npz, or ai/index-fastembed.npz when
+       FastEmbed did the embeddings (retrieve.index_path()). retrieve.py reads it.
 
 The index is rebuilt from scratch every time, so it never drifts out of step with the files.
 """
@@ -35,12 +38,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))      # so "helpers" can be imported when run from anywhere
 
-from helpers import client                 # noqa: E402
-from helpers.ai import llm                  # noqa: E402
+from helpers import client, keys           # noqa: E402
+from helpers.ai import llm, retrieve        # noqa: E402
 from helpers.ai.run import run_sql          # noqa: E402
 
 KNOWLEDGE = ROOT / "ai" / "knowledge"
-INDEX = ROOT / "ai" / "index.npz"
 
 
 def cards(path):
@@ -55,9 +57,7 @@ def cards(path):
 def all_branch_ids():
     """Every branch id, read through the AI's login with a filter that lets them all through."""
     import psycopg2
-    login = tomllib.loads((ROOT / ".streamlit" / "secrets.toml").read_text(encoding="utf-8"))["connections"]["kovela"]
-    with psycopg2.connect(host=login["host"], port=login["port"], dbname=login["database"],
-                          user=login["username"], password=login["password"]) as connection:
+    with psycopg2.connect(**keys.connect_args("kovela")) as connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT array_agg(source_id ORDER BY source_id) FROM raw.branches")
             return cursor.fetchone()[0]
@@ -115,9 +115,11 @@ def build(verbose=True):
     titles = [t for t, _ in tables] + [t for t, _ in glossary] + [e["question"] for e in examples]
     texts = [x for _, x in tables] + [x for _, x in glossary] + [e["sql"] for e in examples]
     to_embed = [x for _, x in tables] + [x for _, x in glossary] + [e["question"] for e in examples]
+    engine = llm.embedder()          # Ollama's nomic model, or FastEmbed's copy where there's no Ollama
+    model_name = client.AI_EMBED_MODEL if engine == "ollama" else client.AI_FAST_EMBED_MODEL
     vectors = np.array(llm.embed(to_embed, kind="document"), dtype=np.float32)
     vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)      # so similarity is a plain dot product
-    say(f"Embedded {len(vectors)} pieces with {client.AI_EMBED_MODEL}")
+    say(f"Embedded {len(vectors)} pieces with {model_name} ({engine})")
 
     # --- 4. Name index ---------------------------------------------------------------------
     names = name_index(branches)
@@ -125,10 +127,15 @@ def build(verbose=True):
         f"{len(names['branch'])} branches, {len(names['supplier'])} suppliers, {len(names['nicknames'])} nicknames")
 
     # --- 5. Save ---------------------------------------------------------------------------
-    np.savez(INDEX, kinds=np.array(kinds), titles=np.array(titles), texts=np.array(texts), vectors=vectors,
-             names=np.array(json.dumps(names)), embed_model=np.array(client.AI_EMBED_MODEL),
+    # Written to a temporary file first, then swapped in, so a question asked during the build
+    # never reads a half-written index
+    path = retrieve.index_path(engine)
+    partial = path.with_name(path.stem + ".partial.npz")
+    np.savez(partial, kinds=np.array(kinds), titles=np.array(titles), texts=np.array(texts), vectors=vectors,
+             names=np.array(json.dumps(names)), embed_model=np.array(model_name), engine=np.array(engine),
              built_at=np.array(dt.datetime.now().isoformat(timespec="seconds")))
-    say(f"Saved {INDEX.relative_to(ROOT)}")
+    partial.replace(path)
+    say(f"Saved {path.relative_to(ROOT)}")
 
 
 def add_example(question, sql):

@@ -38,11 +38,26 @@ min_shelf_life_days = 180   # stock should arrive with at least this long before
 price_gap_watch = 0.05      # paying this much above the cheapest supplier is worth watching...
 price_gap_poor = 0.10       # ...and this much is poor
 
-# Ask Kovela, the private AI analyst (page 9). Everything runs on this computer through Ollama.
+# Ask Kovela, the AI analyst (page 9). It has two modes, switched on the page itself:
+#   "private"  the model below, on this computer through Ollama. Nothing leaves the computer.
+#   "fast"     a much bigger model in the cloud (Groq): answers in seconds, but the question and
+#              the result rows are sent to Groq. So it only works on the fictional demo data:
+#              demo = true above AND the database really is the demo one (helpers/ai/modes.py),
+#              AND a Groq key is set in the private settings. For a real client it's always off.
 [ai]
-model = "qwen3:4b-instruct"        # writes the SQL and the explanations (Apache 2.0 licence)
+mode = "private"                   # the mode the page starts in (if it's available)
+model = "qwen3:4b-instruct"        # private mode: writes the SQL and the explanations (Apache 2.0 licence)
 embed_model = "nomic-embed-text"   # turns text into embeddings for the lookup (RAG)
 ollama_url = "http://localhost:11434"   # must stay on this computer: the data never leaves it
+# Fast mode's model on Groq: OpenAI's open GPT-OSS 120B (Apache 2.0). Chosen because Groq retired
+# Qwen3-32B on 17 July 2026, and because only GPT-OSS gets Groq's prompt caching: the long fixed
+# instructions are then reused and don't count toward the free plan's 8,000 tokens a minute.
+# (openai/gpt-oss-20b has the same free limits and is faster, if less accurate.)
+fast_model = "openai/gpt-oss-120b"
+fast_url = "https://api.groq.com/openai/v1"
+# The lookup when Ollama isn't there (the public demo website): the same nomic model, run inside
+# the app by the FastEmbed library. 0.13 GB, downloaded once.
+fast_embed_model = "nomic-ai/nomic-embed-text-v1.5-Q"
 context_words = 8192               # how much text the model can hold at once (in "tokens")
 max_rows = 1000                    # most rows a query may return
 time_limit_seconds = 5             # a query is stopped after this long
@@ -51,4 +66,8 @@ attempts = 3                       # tries per question when a query is rejected
 # The glossary isn't looked up here because the whole of it is in the fixed instructions (below).
 knowledge = ["examples", "names"]
 glossary_in_instructions = true    # every definition, in the part Ollama reuses: no time per question
-self_check = true                  # the model checks its result answers exactly the question (about +5 s)
+# The model re-checks its result against the question, and rewrites the query if it doesn't fit.
+# Measured: on the 46 main test questions it corrected none (87% either way) and cost about 23 s
+# per answer. But on the 22 SECRET questions it fixed one ("Kisumu in May": 82% with it, 77%
+# without). Off for now, for speed; switch it on (true) if accuracy matters more than ~20 s.
+self_check = false

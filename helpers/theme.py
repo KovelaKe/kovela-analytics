@@ -393,6 +393,12 @@ mark.k-hl:nth-of-type(3) { animation-delay: .56s; }
   font: 500 10.5px/1 var(--k-mono); letter-spacing: .14em; text-transform: uppercase;
   color: var(--k-muted); margin: .4rem 0 .1rem;
 }
+/* the line under the examples saying which mode answers (Fast: cloud, demo data / Private: this computer) */
+.k-mode-note {
+  font: 400 .8rem/1.5 var(--k-text); color: var(--k-muted); margin: .55rem 0 .1rem;
+  padding-top: .6rem; border-top: 1px solid var(--k-line);
+}
+.k-mode-note b { color: var(--k-ink2); font-weight: 600; }
 .k-method { font: 400 .86rem/1.55 var(--k-text); color: var(--k-ink2); margin: 0 0 .5rem; }
 .k-method b { color: var(--k-ink); font-weight: 600; }
 .k-method ul { margin: .2rem 0 .4rem 1.1rem; padding: 0; }

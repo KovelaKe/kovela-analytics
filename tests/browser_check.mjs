@@ -21,7 +21,9 @@ const CHROME =
     : process.platform === "darwin"
       ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
       : "google-chrome");
-const PAGES = ["", "products-profit", "customers", "stock-levels", "expiry-risk", "stock-loss", "branch-transfers", "suppliers", "ask-kovela"];
+// ONLY=ask-kovela (or a comma list) checks just those pages
+const ALL_PAGES = ["", "products-profit", "customers", "stock-levels", "expiry-risk", "stock-loss", "branch-transfers", "suppliers", "ask-kovela"];
+const PAGES = process.env.ONLY ? process.env.ONLY.split(",") : ALL_PAGES;
 const WIDTHS = [390, 1024, 1440];
 const OUT = join(process.cwd(), "tests", "screenshots");
 const PORT = 9333;

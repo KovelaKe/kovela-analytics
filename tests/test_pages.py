@@ -60,13 +60,13 @@ def sample_answers():
         attempts=1, seconds=14.2, timings={"lookup": 0.4, "writing SQL": 9.1, "database": 0.2, "explaining": 4.5},
         lookup={"names": ["'cbd' means branch = 'CBD'"], "glossary": ["## This month, last month, a named month\n..."],
                 "examples": [{"question": "How much did each branch sell last month?", "sql": "SELECT 1"}]},
-        alternatives=["by profit", "by units sold"])
+        alternatives=["by profit", "by units sold"], model="openai/gpt-oss-120b", mode="fast")
     figure = Answer(
         question="What is our gross margin?", branches=["BR001"], status="answered",
         text="Your gross margin is 26.0%.", frame=pd.DataFrame({"margin_pct": [25.996], "profit": [16905061.17]}),
         sql="SELECT 100 * SUM(profit) / SUM(revenue) AS margin_pct, SUM(profit) AS profit FROM ai.sale_lines LIMIT 1000",
         attempts=2, seconds=21.0, timings={"lookup": 0.3, "writing SQL": 18.0, "database": 0.4, "explaining": 2.3},
-        checked="corrected")
+        checked="corrected", model="qwen3:4b-instruct", mode="private")
     declined = Answer(question="What are our suppliers' phone numbers?", branches=["BR001"], status="declined",
                       text="Supplier contact details aren't in the data I can use.", attempts=1, seconds=4.0,
                       timings={"lookup": 0.3, "writing SQL": 3.7, "database": 0, "explaining": 0})
@@ -75,7 +75,37 @@ def sample_answers():
             {"n": 1, "answer": declined, "scope": "All branches", "at": at}]
 
 
-PAGES["views/ask_kovela.py"] = [{}, {"ask_answers": sample_answers(), "ask_count": 3}, {"branch": "Westlands"}]
+# Ask Kovela's states. Keys starting with "_" aren't put into the page's controls: they pretend
+# something about this computer for one run (see pretend() below), so every version of the page
+# can be tested here, whether or not this computer has a Groq key or Ollama running.
+PAGES["views/ask_kovela.py"] = [
+    {},
+    {"ask_answers": sample_answers(), "ask_count": 3},
+    {"branch": "Westlands"},
+    {"_modes": "both"},                                     # Fast and Private both available: the switch
+    {"_modes": "both", "ai_mode": "fast", "ask_answers": sample_answers(), "ask_count": 3},
+    {"_modes": "fast only", "_public": True, "ask_answers": sample_answers(), "ask_count": 3},   # the demo website
+    {"_modes": "none"},                                     # nothing can run: the page says why
+]
+
+
+def pretend(state):
+    """Pretend, for one run, which AI modes are available and whether this is the public website.
+    Returns a function that puts everything back."""
+    from helpers import keys
+    from helpers.ai import modes
+    real = (modes.available, keys.public_demo)
+    choice = state.get("_modes")
+    if choice:
+        answers = {"both": (True, True), "fast only": (True, False), "none": (False, False)}[choice]
+        modes.available = lambda: {"fast": (answers[0], "" if answers[0] else "Fast mode needs a Groq key."),
+                                   "private": (answers[1], "" if answers[1] else "Ollama isn't running.")}
+    if state.get("_public"):
+        keys.public_demo = lambda: True
+
+    def undo():
+        modes.available, keys.public_demo = real
+    return undo
 
 
 def text_blocks(at):
@@ -96,8 +126,13 @@ def main(only):
         for state in states:
             at = AppTest.from_file(page, default_timeout=180)
             for key, value in state.items():
-                at.session_state[key] = value
-            at.run()
+                if not key.startswith("_"):
+                    at.session_state[key] = value
+            undo = pretend(state)
+            try:
+                at.run()
+            finally:
+                undo()
             blocks = text_blocks(at)
             heading = blocks[0] if blocks else "(no heading)"
             errors = [e.value for e in at.exception]

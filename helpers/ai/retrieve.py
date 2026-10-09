@@ -10,9 +10,15 @@ WHAT lookup(question, branch_ids, parts) RETURNS
 
 HOW "CLOSEST IN MEANING" WORKS
     tools/build_ai_index.py stored an embedding (768 numbers) for every piece of knowledge in
-    ai/index.npz. Here the question gets its own embedding, and we measure how closely it points
+    the index file. Here the question gets its own embedding, and we measure how closely it points
     the same way as each piece (cosine similarity: a dot product, because all embeddings are
     scaled to length 1). The highest scores win. It's a few lines of numpy; no extra database.
+
+ONE INDEX FILE PER EMBEDDING ENGINE (index_path())
+    ai/index.npz            made with Ollama's nomic-embed-text (a computer with Ollama)
+    ai/index-fastembed.npz  made with FastEmbed's copy of the same model (the demo website)
+    The two give very slightly different numbers, and the question must be embedded the same way
+    as the knowledge, so each engine has its own file. Neither is kept in git: they're rebuilt.
 
 HOW NAMES ARE SPOTTED
     Plain matching, not AI: lower-case the question and look for each name as a whole word. A
@@ -32,23 +38,30 @@ import numpy as np
 
 from helpers.ai import llm
 
-INDEX = Path(__file__).resolve().parents[2] / "ai" / "index.npz"
+AI_FOLDER = Path(__file__).resolve().parents[2] / "ai"
 HOW_MANY = {"examples": 2, "glossary": 4}   # 2 examples: each one adds about 4 s on this laptop
-_cache = {"mtime": None, "data": None}
+_cache = {"key": None, "data": None}
+
+
+def index_path(engine=None):
+    """The index file for this embedding engine ("ollama" or "fastembed"; default: the one in use here)."""
+    engine = engine or llm.embedder()
+    return AI_FOLDER / ("index.npz" if engine == "ollama" else f"index-{engine}.npz")
 
 
 def load_index():
-    """The index, read from disk once and again only when the file changes."""
-    if not INDEX.exists():
+    """The index, read from disk once and again only when the file (or the engine) changes."""
+    path = index_path()
+    if not path.exists():
         raise FileNotFoundError("The lookup index hasn't been built. Run: python tools/build_ai_index.py")
-    mtime = INDEX.stat().st_mtime
-    if _cache["mtime"] != mtime:
-        with np.load(INDEX) as f:
+    key = (path, path.stat().st_mtime)
+    if _cache["key"] != key:
+        with np.load(path) as f:
             _cache["data"] = {
                 "kinds": f["kinds"], "titles": f["titles"], "texts": f["texts"], "vectors": f["vectors"],
                 "names": json.loads(str(f["names"])),
             }
-        _cache["mtime"] = mtime
+        _cache["key"] = key
     return _cache["data"]
 
 

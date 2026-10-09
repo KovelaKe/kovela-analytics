@@ -27,11 +27,15 @@ WHAT IT RETURNS
 
 THE ONE THING THE MODEL CAN DO is have a query run through run_sql(). It has no other tools, so even
 a model that's been tricked can only produce a wrong answer, never a harmful action.
+
+WHICH MODEL ANSWERS (mode=)
+    "private": the model on this computer (Ollama). "fast": the bigger cloud model (Groq), which
+    llm.py only allows on the demo data (see modes.py). Everything else in the loop is the same:
+    the same instructions, lookup, guard, read-only login and audit log.
 """
 
 import re
 import time
-import tomllib
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -39,14 +43,17 @@ import psycopg2
 import sqlglot
 from sqlglot import exp
 
-from helpers import client
+from helpers import client, keys
 from helpers.ai import llm, prompts
-from helpers.ai.run import SECRETS, run_sql
+from helpers.ai.run import run_sql
 
 MAX_QUESTION_LENGTH = 500          # characters
 CANT_ANSWER = "I can't answer that with the data I'm allowed to use."
 AI_UNAVAILABLE = ("The AI didn't answer in time. The computer may be busy or short of memory: "
                   "try again in a minute.")
+FAST_UNAVAILABLE = "The cloud AI didn't answer. Try again in a minute, or switch to Private."
+FAST_BUSY = ("The fast model's free limit is used up for now (it allows a set number of questions a "
+             "minute and a day). Try again later, or switch to Private.")
 
 
 @dataclass
@@ -64,13 +71,14 @@ class Answer:
     timings: dict = field(default_factory=dict)   # lookup / writing SQL / database / explaining
     lookup: dict = field(default_factory=dict)    # what the lookup found (for checking and the demo)
     model: str = ""
+    mode: str = ""                    # "private" (this computer) or "fast" (the cloud model)
     log_id: int | None = None         # its row in app.ai_log (for 👍 / 👎)
     checked: str = ""                 # the self-check: "ok", "corrected", or "" (not run)
     alternatives: list = field(default_factory=list)   # other ways to measure a vague question ("by profit")
 
 
 def ask(question, branch_ids, *, username=None, knowledge=None, explain=True, audit=True, model=None,
-        progress=None, stream=None, self_check=None):
+        progress=None, stream=None, self_check=None, mode=None):
     """Answer one question for someone allowed to see branch_ids (e.g. ["BR001", "BR002"]).
 
     knowledge:  which lookup parts to use (default: client.toml [ai] knowledge; [] = none)
@@ -80,31 +88,40 @@ def ask(question, branch_ids, *, username=None, knowledge=None, explain=True, au
     stream:     optional function called with ("table", the result) as soon as a query works, then
                 ("text", a piece of the explanation) as each piece is written
     self_check: check the result answers exactly the question (default: client.toml [ai] self_check)
+    mode:       "private" or "fast" (default: client.toml [ai] mode). See modes.py.
 
-    It never crashes: if the model stalls or Ollama stops, the answer comes back as "failed"
-    with a plain reason (and is still written to the audit log).
+    It never crashes: if the model stalls, Ollama stops or the cloud model is busy, the answer
+    comes back as "failed" with a plain reason (and is still written to the audit log).
     """
     started = time.perf_counter()
+    mode = mode or client.AI_MODE
+    model = model or (client.AI_FAST_MODEL if mode == "fast" else client.AI_MODEL)
     try:
         return _ask(question, branch_ids, username=username, knowledge=knowledge, explain=explain, audit=audit,
-                    model=model, progress=progress, stream=stream, self_check=self_check, started=started)
-    except Exception as problem:            # a stalled or stopped model, not a bad query (those are handled)
+                    model=model, progress=progress, stream=stream, self_check=self_check, mode=mode, started=started)
+    except Exception as problem:            # a stalled, stopped or busy model, not a bad query (those are handled)
         answer = Answer(question=" ".join((question or "").split()), branches=list(branch_ids or []),
-                        model=model or client.AI_MODEL, timings={})
-        answer.reason = f"{AI_UNAVAILABLE} ({type(problem).__name__})"
+                        model=model, mode=mode, timings={})
+        if isinstance(problem, llm.Busy):
+            message = FAST_BUSY
+        elif isinstance(problem, PermissionError):      # the fast-mode lock, or a refused key
+            message = str(problem)
+        else:
+            message = FAST_UNAVAILABLE if mode == "fast" else AI_UNAVAILABLE
+        answer.reason = f"{message} ({type(problem).__name__})"
         _finish(answer, started, "failed", answer.reason, audit, username)
-        answer.text = AI_UNAVAILABLE
+        answer.text = message
         return answer
 
 
-def _ask(question, branch_ids, *, username, knowledge, explain, audit, model, progress, stream, self_check, started):
+def _ask(question, branch_ids, *, username, knowledge, explain, audit, model, progress, stream, self_check, mode,
+         started):
     """The loop itself (see ask() and the top of this file)."""
     say = progress or (lambda note: None)
     show = stream or (lambda kind, value: None)
     self_check = client.AI_SELF_CHECK if self_check is None else self_check
-    model = model or client.AI_MODEL
     question = " ".join((question or "").split())
-    answer = Answer(question=question, branches=list(branch_ids or []), model=model,
+    answer = Answer(question=question, branches=list(branch_ids or []), model=model, mode=mode,
                     timings={"lookup": 0.0, "writing SQL": 0.0, "database": 0.0, "checking": 0.0, "explaining": 0.0})
 
     if not question:
@@ -129,7 +146,7 @@ def _ask(question, branch_ids, *, username, knowledge, explain, audit, model, pr
     for attempt in range(1, client.AI_ATTEMPTS + 1):
         answer.attempts = attempt
         say("Writing the query" if attempt == 1 else f"Fixing the query (try {attempt} of {client.AI_ATTEMPTS})")
-        reply = llm.chat(messages, model=model, max_tokens=500)
+        reply = llm.chat(messages, model=model, max_tokens=500, mode=mode)
         answer.timings["writing SQL"] += reply.seconds
         kind, content = prompts.read_sql_reply(reply.text)
         if kind == "cannot":
@@ -166,7 +183,7 @@ def _ask(question, branch_ids, *, username, knowledge, explain, audit, model, pr
     if self_check:
         say("Checking the answer fits the question")
         messages.append({"role": "user", "content": prompts.check_request(question, answer.frame)})
-        reply = llm.chat(messages, model=model, max_tokens=500)
+        reply = llm.chat(messages, model=model, max_tokens=500, mode=mode)
         answer.timings["checking"] = reply.seconds
         messages.append({"role": "assistant", "content": reply.text})
         kind, content = prompts.read_sql_reply(reply.text)
@@ -183,7 +200,7 @@ def _ask(question, branch_ids, *, username, knowledge, explain, audit, model, pr
     if explain:
         say("Explaining the result")
         messages.append({"role": "user", "content": prompts.explain_request(question, answer.frame, answer.capped)})
-        reply = llm.chat(messages, model=model, max_tokens=150,
+        reply = llm.chat(messages, model=model, max_tokens=150, mode=mode,
                          on_text=(lambda piece: show("text", piece)) if stream else None)
         answer.timings["explaining"] = reply.seconds
         answer.text = reply.text
@@ -281,9 +298,7 @@ def _finish(answer, started, status, reason, audit, username):
 # ---------------------------------------------------------------------------------------
 
 def _app_login():
-    login = tomllib.loads(SECRETS.read_text(encoding="utf-8"))["connections"]["kovela"]
-    return psycopg2.connect(host=login["host"], port=login["port"], dbname=login["database"],
-                            user=login["username"], password=login["password"], connect_timeout=5)
+    return psycopg2.connect(**keys.connect_args("kovela"), connect_timeout=5)
 
 
 def write_log(answer, username=None):

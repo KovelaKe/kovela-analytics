@@ -892,9 +892,9 @@ them to the KovelaKe organisation.
 |---|---|---|---|---|
 | **A. Their own copy** | Clone the repo, install PostgreSQL 17+, restore the demo dump, `pip install -r requirements.txt`, write their own `secrets.toml`, run `tools/setup_ai_db.py`, then `streamlit run app.py` and the tests. For the AI: install Ollama and pull the models. | ✅ | ✅ (16 GB of memory recommended) | Full control; about an hour to set up the first time |
 | ~~B. A cloud sandbox~~ (GitHub Codespaces) | Tried and removed (15.3) | | | Too slow to start and confusing for testers |
-| **E. A free online demo** (Hugging Face Spaces, planned) | Open a link | ✅ | ✅ (slower: about 30-90 s an answer) | Free; nothing to install; see 15.3 |
-| **C. A shared online link** (Streamlit Community Cloud + cloud PostgreSQL) | Open a web address | ✅ | ❌ (that hosting can't run Ollama models) | Needs **login first** (Architecture § 5); otherwise anyone with the link sees everything |
-| D. Opening your laptop to the internet (a "tunnel") | Open a link to your laptop | ✅ | ✅ | **Not recommended** until login exists, and only while your laptop is on |
+| **C. A free public demo** (Streamlit Community Cloud + Neon + Groq, planned) | Open a link | ✅ | ✅ (Fast mode: a cloud model, a few seconds an answer) | **KES 0.** Fictional data only. The plan: [GOING_ONLINE.md](GOING_ONLINE.md) Route A |
+| **E. One Docker package** (planned) | Open a link, or run it on the client's machine | ✅ | ✅ (Private mode: the local model) | For clients and the Kovela Box. Hugging Face hosting now costs about $9 a month. [GOING_ONLINE.md](GOING_ONLINE.md) Route B |
+| D. A temporary link to your laptop (a "tunnel") | Open a link to your laptop | ✅ | ✅ (Private mode) | Free; only for a short, supervised demo with fictional data, while your laptop is on. [GOING_ONLINE.md](GOING_ONLINE.md) Route C |
 
 ### 15.3 The Codespaces sandbox: tried and removed
 A GitHub Codespaces sandbox (`.devcontainer/`) was built and tried on 8 Oct 2026, then **removed the
@@ -904,10 +904,11 @@ same day**. It worked once, but it wasn't a good way to show the system to peopl
 - the dashboard's private address often failed with "HTTP ERROR 401" in the browser,
 - it switched itself off after 30 minutes, and each tester needed a GitHub account.
 
-**Instead (planned): a free online demo link** that anyone can open, with nothing to set up, on
-**Hugging Face Spaces** (free: about 2 CPUs and 16 GB of memory). One Docker container holds the
-database with the demo data, the AI models and the dashboard. Ask Kovela is slower there (about
-30-90 seconds an answer). It sleeps after a few days unused and wakes on the next visit.
+**Instead (planned): a free online demo link** that anyone can open, with nothing to set up. The
+first idea was Hugging Face Spaces, but since 2026 Docker apps there need a paid plan (about $9 a
+month). The updated plan, written 9 Oct 2026, is in **[GOING_ONLINE.md](GOING_ONLINE.md)**:
+- a **zero-cost public demo** (Streamlit Community Cloud + Neon + Groq, with a fast cloud model on the fictional data)
+- **one Docker package** with the private local model, for clients and the Kovela Box
 
 **Still to build:** `.github/workflows/tests.yml`, **automatic tests** on every push. GitHub
 would start a throwaway PostgreSQL, load the demo data and run `test_pages.py`,

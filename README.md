@@ -17,7 +17,7 @@ and lists of things to act on. It works in light and dark mode, on phones and on
 | Inventory | Stock loss | What goes missing between stock counts? | ✅ Built |
 | Inventory | Branch transfers | What moves between branches, and what should? | ✅ Built |
 | Purchasing | Suppliers | Who delivers in full, on time, fresh and cheapest? | ✅ Built |
-| AI | Ask Kovela | Ask a question in plain English (private AI on this computer) | ✅ Built: [plan and results](docs/ASK_KOVELA_PLAN.md) |
+| AI | Ask Kovela | Ask a question in plain English. **Private** mode: the AI on this computer. **Fast** mode: a bigger cloud model, demo data only. | ✅ Built: [plan and results](docs/ASK_KOVELA_PLAN.md), [the two modes](docs/GOING_ONLINE.md) |
 
 ## Run it
 
@@ -49,6 +49,20 @@ python tools/setup_ai_db.py          # the AI's own read-only database login and
 python tools/build_ai_index.py       # the lookup index; run again after editing ai/knowledge/
 ```
 
+**Optional, Fast mode:** add a free [Groq](https://console.groq.com/keys) key to `.streamlit/secrets.toml`
+(`[groq]` then `api_key = "gsk_..."`). A **Fast / Private** switch then appears on Ask Kovela. Fast mode
+only ever works on the fictional demo data ([GOING_ONLINE.md § 2](docs/GOING_ONLINE.md)).
+
+## Put it online, or share it (free)
+
+```powershell
+python tools/setup_online_db.py      # fills a free Neon database for the public demo website, and writes
+                                     # the settings to paste into Streamlit Community Cloud
+python tools/share_private_demo.py   # a temporary link to THIS computer's dashboard (private mode);
+                                     # closes itself after 2 hours; demo data only
+```
+The account steps (Groq, Neon, Streamlit Cloud) are in [GOING_ONLINE.md § 0](docs/GOING_ONLINE.md#0-your-steps).
+
 ## Check it still works
 
 ```powershell
@@ -59,6 +73,7 @@ python tests/test_ai_redteam.py    # Ask Kovela: attacks the guard and the AI's 
 python tests/check_ai_eval_set.py  # Ask Kovela: proves the test questions' answers are right
 python tests/test_ai_eval.py       # Ask Kovela: asks the AI all 46 test questions; prints its score and speed (slow)
 python tests/test_ai_redteam.py --with-model   # also tries to trick the AI model itself
+python tests/test_ai_modes.py      # Ask Kovela: the Fast/Private modes and the lock that keeps real data private
 ```
 
 ## Where things are
@@ -68,14 +83,16 @@ app.py                  starts the app: page setup, logo, styles, menu
 client.toml             the client's name, opening hours, payment groups, stock targets
 views/                  one file per dashboard page
 helpers/                code shared by every page (menu, design, charts, filters, SQL)
-helpers/ai/             Ask Kovela's engine: guard, safe runner, model, prompts, lookup, agent
+helpers/ai/             Ask Kovela's engine: modes, guard, safe runner, model, prompts, lookup, agent
+helpers/keys.py         reads passwords and keys (from .streamlit/secrets.toml, or Streamlit Cloud)
 ai/knowledge/           what Ask Kovela knows: table cards, glossary, worked examples, nicknames
 db/ai_setup.sql         the AI's safe, branch-filtered views and the audit log
 demo.ipynb              a workbench for trying Ask Kovela one question at a time
 assets/                 the Kovela logo
 .streamlit/             look-and-feel settings, and the (private) database password
 tests/                  automated checks
-tools/                  rebuild the logo, set up the AI's login, build the lookup index
+tools/                  rebuild the logo, set up the AI's login, build the lookup index, put the demo
+                        online (setup_online_db.py), share private mode (share_private_demo.py)
 docs/                   how it was built and how to build it again
 ```
 
@@ -85,7 +102,8 @@ The code lives in the private company repository
 **[KovelaKe/kovela-analytics](https://github.com/KovelaKe/kovela-analytics)**. `.gitignore` keeps
 passwords, real database backups and generated files out. To get a copy:
 `git clone https://github.com/KovelaKe/kovela-analytics.git`, then follow "Run it" above. A
-teammate runs their own copy (an online demo link is planned). See [BUILD_GUIDE.md § 15](docs/BUILD_GUIDE.md#15-working-as-a-team-the-repository-testing-from-anywhere-a-sandbox).
+teammate runs their own copy, or uses the free public demo website once it's set up
+([GOING_ONLINE.md](docs/GOING_ONLINE.md)). See [BUILD_GUIDE.md § 15](docs/BUILD_GUIDE.md#15-working-as-a-team-the-repository-testing-from-anywhere-a-sandbox).
 
 ## Using it for another company
 
@@ -105,3 +123,30 @@ into the same `raw` tables. See [BUILD_GUIDE.md § 14](docs/BUILD_GUIDE.md#14-se
   decisions, how it works, security against misuse, models and hardware, and the build phases.
 - **[docs/AI_AGENTS_EXPLAINED.md](docs/AI_AGENTS_EXPLAINED.md):** how AI agents are built in general (the parts,
   the loop, tools, RAG, fine-tuning, safety, measuring), with Ask Kovela as the example.
+- **[docs/GOING_ONLINE.md](docs/GOING_ONLINE.md):** putting Kovela online: **your steps** (section 0), the
+  Fast/Private model switch and its lock (built), the zero-cost public demo (Streamlit Community Cloud + Neon + Groq;
+  built, waiting for the accounts), the free private-mode link (built), and the Docker package (planned).
+- **[docs/KOVELA_BOX.md](docs/KOVELA_BOX.md):** the Kovela Box, a private AI appliance for clients whose data
+  must never leave the building: architecture, hardware, privacy (even from Kovela), accuracy, speed and scale.
+- **[docs/BUSINESS_STRATEGY.md](docs/BUSINESS_STRATEGY.md):** the flagship product (Kovela Pharmacy Copilot),
+  the agent platform underneath, how to be fast without hardware, pricing, going to market in Kenya,
+  funding and a 12-month roadmap.
+- **[docs/AI_BUSINESS_BLUEPRINT.md](docs/AI_BUSINESS_BLUEPRINT.md):** the blueprint for Kovela as an AI-automation business:
+  the production architecture (n8n + LangGraph + RAG + guards), every building block and how they combine,
+  plugging into businesses with or without systems, humans in the loop, the broke vs funded stack, pricing,
+  flagship ideas, and a feasibility study with market and competitor analysis.
+- **[docs/AI_SAFETY_RELIABILITY_GUIDE.md](docs/AI_SAFETY_RELIABILITY_GUIDE.md):** everything that can go wrong with AI
+  (hallucination, prompt injection, jailbreaks, drift, stalls, costs…), the professional frameworks, how large
+  companies red-team AI, a defence-in-depth architecture, secure agent patterns, and the new techniques to know.
+- **[docs/WHY_AI_BUSINESSES_FAIL.md](docs/WHY_AI_BUSINESSES_FAIL.md):** the evidence on why AI projects and AI startups
+  fail, what back-office automation means, what the successful ones do (researched prevention gates),
+  a pre-mortem and business red-team, and techniques worth knowing.
+- **[docs/AFTERCARE.md](docs/AFTERCARE.md):** why a delivered AI system can't be left alone forever, the
+  care schedule, the "no change without tests" rule, and how aftercare becomes the monthly fee.
+- **[docs/COMPETITORS.md](docs/COMPETITORS.md):** who could beat Kovela in Kenya (Safaricom, Zoho, Sage,
+  ChatGPT, local agencies…), where each would win, and how Kovela stays ahead.
+- **[docs/KOVELA_RECONCILE.md](docs/KOVELA_RECONCILE.md):** the recommended next project: M-Pesa + bank + eTIMS
+  reconciliation for accounting firms, with the matching engine, 12-week build plan, pricing and a
+  "can we build it" checklist.
+- **[docs/DATA_SERVICES.md](docs/DATA_SERVICES.md):** the data-science and ML service line: who buys in Kenya,
+  the service catalogue, prices, responsible-AI rules, and how it feeds the AI business.

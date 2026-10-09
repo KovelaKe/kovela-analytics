@@ -1,10 +1,16 @@
 # Ask Kovela: plan for a private AI analyst
 
-**Status (8 October 2026):** steps 1–3 of [section 13](#13-how-well-build-it) are built and tested,
-all without the AI model: the safe data layer (38 of 38 checks pass), the guard and safe runner
-(125 of 125 red-team checks pass), and 46 test questions with proven answers. Details in
-[§ 13.4](#134-progress). The two AI models are downloaded. Next: step 4, the first step that uses
-the model (waiting for the go-ahead).
+**Status (9 October 2026):** steps 1–6 of [section 13](#13-how-well-build-it) are built and
+measured (details in [§ 13.4](#134-progress)):
+- **87%** right on the 46 test questions, and **82%** on 22 secret questions never used for tuning
+- every attack blocked
+- about 30 seconds an answer on the laptop
+
+Since 9 Oct there are **two modes**, switched on the page:
+- **Private:** this model, on the computer.
+- **Fast:** a bigger cloud model, allowed only on the fictional demo data by a tested lock.
+
+How the two modes work and how to put the demo online: [GOING_ONLINE.md](GOING_ONLINE.md).
 **What it is:** page 9 of the dashboard. A pharmacy owner types a question in plain English
 ("Which branch sold the most antimalarials in June?") and gets the exact answer, with the
 numbers and the database query behind it.
@@ -381,8 +387,32 @@ views/ask_kovela.py      Shows the sentence, the numbers table, the SQL, 👍/�
 | 1. Safe data layer | ✅ Built and tested (8 Oct 2026) |
 | 2. Guard + red-team tests | ✅ Built and tested (8 Oct 2026) |
 | 3. Test questions | ✅ Built and checked (8 Oct 2026) |
-| 4. Bare-bones agent | Next; waiting for the go-ahead. The first step that uses the model. |
-| 5–6 | Not started |
+| 4. Bare-bones agent | ✅ Built and measured (8 Oct 2026) |
+| 5. The lookup (RAG: worked examples, names) | ✅ Built and measured (8 Oct 2026) |
+| 6. Accuracy fixes 1-6 (§ 14.1); 7-8 written down for later | ✅ Built and measured (8-9 Oct 2026) |
+| Two modes: Fast (cloud, demo data only) / Private | ✅ Built and tested (9 Oct 2026): [GOING_ONLINE.md](GOING_ONLINE.md), [BUILD_LOG.md § 10](BUILD_LOG.md) |
+
+**Steps 4-6: measured results** (`tests/test_ai_eval.py`; scored on the numbers, not the wording)
+
+| What was measured | Right answers | Typical time per answer |
+|---|---|---|
+| Step 4: the agent with no lookup | 50% of 46 | 18 s |
+| Step 5: + 2 similar worked examples per question | 74% | |
+| + glossary looked up, + names recognised (Panadol → Paracetamol, small typos) | 70% | 38 s |
+| Step 6: fixes 1-6 (one total unless a breakdown is asked; `data_dates` as "today"; month views; common-mistake checks; self-check; offering other measures for vague questions) | **87%** | 52 s |
+| The 22 **secret** questions, before → after fixes 1-6 | 73% → **82%** | |
+| Fixes 1-6 **without** the self-check step | **87%**: the self-check corrected none of the 46 | **29 s** |
+| The 22 secret questions **without** the self-check (9 Oct) | **77%** (17 of 22): one fewer. Asked again both ways, "How much did the Kisumu branch sell in May?" was wrong without the self-check and **corrected by it** (KES 1,829,593, exact). | 29 s |
+| The 46 main questions again, without the self-check (9 Oct, after the Fast/Private change) | 85% (39 of 46). **45 of 46 wrote exactly the same query as before.** The one difference timed out (602 s) while another test was using the laptop. | 26 s |
+| Llama 3.2 (3B) instead of Qwen3 4B, same set-up | 70% | |
+
+**Decisions from these numbers:**
+- The self-check is **off** (`client.toml [ai] self_check = false`) for speed: about half the time per answer.
+  The cost is about 1 secret question in 22 (82% → 77%). Switch it back on if accuracy matters more than ~20 seconds.
+- Qwen3 4B Instruct stays the private model.
+- Fixes 7-8 (a bigger model, fine-tuning) are written down in § 14.3 for later.
+
+The red-team tests still block everything, including section 8, which tries to trick the model itself.
 
 **Step 1: what was built**
 
@@ -542,6 +572,23 @@ done on demo data only and the result works for every client (they all share the
 6. **Never** put client data into training. If a client's own questions are needed, use their
    👍-approved *questions and SQL* only after checking they contain no personal details, or better,
    rewrite them with demo names.
+
+### 14.4 A "council" that votes on results
+
+The idea comes from PewDiePie's home lab (`KOVELA_BOX.md` § 13). His models voted on each other's
+answers and started protecting each other, so here **the vote is on the numbers the database
+returns**, not on model opinions.
+
+1. Write three queries for the same question: two models, or the same model with different worked examples.
+2. Run all three through the guard and `run_sql` (read-only and cheap).
+3. If at least two return the same numbers, answer with those and show "3 checks, 2 agreed".
+   If they all differ, say "I'm not sure" and offer the readings as alternatives.
+
+**Cost:** about three times the model time. Offer it as a "Double-check" button, or only for
+low-confidence answers. **Keep it only if** `tests/test_ai_eval.py` shows a clear gain over 87% (main)
+and 82% (secret set). The self-check step, which asks the model to review its own result, corrected
+none of the 46 main test answers and one of the 22 secret ones. A vote on executed results is a
+different, more objective check.
 
 ## 15. Glossary
 

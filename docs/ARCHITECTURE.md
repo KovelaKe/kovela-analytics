@@ -72,8 +72,19 @@ Everything runs on **the client's own computer**, with no internet needed:
 | Login | Used by | Can do |
 |---|---|---|
 | `postgres` (administrator) | Set-up and maintenance only, by a person | Everything. Never used by the running app |
-| `kovela_app` (planned) | The dashboard pages and the login gate | Read `raw`; read and write only `app.users` and `app.ai_log` |
+| `kovela_app` (built for the online demo by `tools/setup_online_db.py`; planned for client installs) | The dashboard pages and Ask Kovela's audit log (later, the login gate) | Read `raw`; read and write only `app.ai_log` (later also `app.users`). Can't change data, create tables or read the `ai` views (tested). 30-second limit per query. |
 | `kovela_ai` (built) | Ask Kovela's queries only | Read the `ai` views, nothing else. Read-only, 5-second limit, branch-filtered |
+
+### 2.3 Ask Kovela's two modes (built 9 Oct 2026)
+
+| Mode | Where the model runs | What leaves the computer | Allowed on |
+|---|---|---|---|
+| **Private** | Ollama, on the client's own computer (as in the diagram above) | **Nothing** | Any data, including a real client's |
+| **Fast** | Groq's cloud (a bigger model, answers in seconds) | The question, its worked examples and the result rows | **Only the fictional demo data**. The lock in `helpers/ai/modes.py` checks `client.toml demo = true`, the database's exact demo fingerprint and a key, before anything is sent. |
+
+For a client installation, private mode is the only mode: their data fails the lock's fingerprint
+check, so Fast can't be switched on even by mistake. The public demo website runs Fast mode only,
+because it has no Ollama. Details: [GOING_ONLINE.md](GOING_ONLINE.md).
 
 ## 3. How a dashboard page works
 

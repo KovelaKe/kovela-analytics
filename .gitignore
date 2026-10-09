@@ -1,5 +1,10 @@
-# Private: database password
-.streamlit/secrets.toml
+# Private: database passwords and keys (secrets.toml on this computer; secrets.online.toml is the
+# block written by tools/setup_online_db.py to paste into Streamlit Cloud). Only the example is shared.
+.streamlit/secrets*.toml
+!.streamlit/secrets.example.toml
+
+# The Cloudflare program downloaded by tools/share_private_demo.py
+tools/bin/
 
 # Python leftovers
 __pycache__/
@@ -17,7 +22,8 @@ tests/eval_runs/
 !data/kovela_analytics_demo.dump
 
 # Made by tools/build_ai_index.py from ai/knowledge/ and the database; rebuild instead of sharing
-ai/index.npz
+# (index.npz with Ollama, index-fastembed.npz with FastEmbed, *.partial.npz while being written)
+ai/index*.npz
 
 # Jupyter's automatic backups
 .ipynb_checkpoints/
